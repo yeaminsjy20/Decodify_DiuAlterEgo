@@ -19,26 +19,27 @@ export class PauseScene extends Phaser.Scene {
   create(data: { levelId?: string }): void {
     this.levelId = data.levelId ?? '1-1';
     input.clearTransient();
+    this.scene.bringToTop(SCENES.PAUSE);
 
     this.add
-      .rectangle(0, 0, GAME.WIDTH, GAME.HEIGHT, 0x05080d, 0.8)
+      .rectangle(0, 0, GAME.WIDTH, GAME.HEIGHT, 0x0b071e, 0.86)
       .setOrigin(0)
       .setScrollFactor(0)
       .setDepth(DEPTH.overlay - 1);
 
     this.add
-      .text(GAME.WIDTH / 2, 66, 'PAUSED', {
+      .text(GAME.WIDTH / 2, 64, 'PAUSED', {
         fontFamily: GAME.FONT,
-        fontSize: '46px',
+        fontSize: '36px',
         fontStyle: 'bold',
-        color: '#ffffff',
-        stroke: '#083344',
+        color: '#fff9db',
+        stroke: '#241b4d',
         strokeThickness: 8,
       })
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
 
-    const w = 296;
+    const w = 340;
     const h = 40;
     const startY = 136;
     const step = 48;
@@ -121,10 +122,10 @@ export class PauseScene extends Phaser.Scene {
     });
 
     this.add
-      .text(GAME.WIDTH / 2, GAME.HEIGHT - 22, 'ESC/P resume  ·  R restart  ·  M mute audio  ·  Q quit', {
+      .text(GAME.WIDTH / 2, GAME.HEIGHT - 22, 'ESC/P RESUME · R RESTART · M MUTE · Q QUIT', {
         fontFamily: GAME.MONO,
-        fontSize: '12px',
-        color: '#c9d6e8',
+        fontSize: '10px',
+        color: '#f3d9fa',
       })
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);

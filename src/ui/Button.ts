@@ -29,9 +29,9 @@ export class Button extends Phaser.GameObjects.Container {
     this.bg.setStrokeStyle(2.5, options.primary ? 0xffe066 : 0xffffff, 0.9);
 
     this.labelText = scene.add
-      .text(0, 0, label, {
+      .text(0, 0, label.toUpperCase(), {
         fontFamily: GAME.FONT,
-        fontSize: '17px',
+        fontSize: '13px',
         fontStyle: 'bold',
         color: '#fff9db',
       })
@@ -39,15 +39,33 @@ export class Button extends Phaser.GameObjects.Container {
 
     this.add([this.bg, this.labelText]);
     this.setSize(width, height);
+    this.setDepth(200);
     this.setInteractive({ useHandCursor: true });
 
+    const baseY = y;
     this.on('pointerover', () => {
       this.bg.setFillStyle(this.hover);
-      this.setScale(1.03);
+      scene.tweens.killTweensOf(this);
+      scene.tweens.add({
+        targets: this,
+        y: baseY - 4,
+        scaleX: 1.04,
+        scaleY: 1.04,
+        duration: 130,
+        ease: 'Back.easeOut',
+      });
     });
     this.on('pointerout', () => {
       this.bg.setFillStyle(this.normal);
-      this.setScale(1);
+      scene.tweens.killTweensOf(this);
+      scene.tweens.add({
+        targets: this,
+        y: baseY,
+        scaleX: 1,
+        scaleY: 1,
+        duration: 130,
+        ease: 'Quad.easeOut',
+      });
     });
     this.on('pointerdown', () => {
       this.bg.setFillStyle(this.normal);

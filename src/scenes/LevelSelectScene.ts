@@ -7,6 +7,7 @@ import { WORLDS, registerLevel, type World } from '@/levels/worlds';
 import { audio } from '@/systems/AudioManager';
 import { gameState } from '@/systems/GameState';
 import { save } from '@/systems/SaveManager';
+import { FloatingDecorTiles } from '@/ui/FloatingDecorTiles';
 import { formatTimeMs } from '@/utils/phase';
 import type { LevelDef, RankGrade } from '@/types';
 
@@ -14,6 +15,7 @@ interface Card {
   level: LevelDef;
   container: Phaser.GameObjects.Container;
   frame: Phaser.GameObjects.Rectangle;
+  baseY: number;
   locked: boolean;
 }
 
@@ -26,20 +28,19 @@ const RANK_COLORS: Record<RankGrade, string> = {
 
 const PRESET_ORDER: ForgePreset[] = ['phase', 'dash', 'vertical'];
 const PRESET_LABELS: Record<ForgePreset, string> = {
-  phase: '♪ MELODY FLIP',
-  dash: '★ BOOGIE DASH',
-  vertical: '♫ JUKEBOX JAM',
+  phase: 'MELODY FLIP',
+  dash: 'BOOGIE DASH',
+  vertical: 'JUKEBOX JAM',
 };
 
 /**
- * Mixtape Track Select + interactive AI Mixtape Stage Forge!
- *
- * Preserves `U` judge shortcut to unlock every track immediately,
- * and `ENTER` starting level 1-1 by default.
+ * Pixel-Art Mixtape Track Select + cursor-floating cards & decorative tiles +
+ * interactive AI Mixtape Stage Forge!
  */
 export class LevelSelectScene extends Phaser.Scene {
   private cards: Card[] = [];
   private selected = 0;
+  private hoveredIndex = -1;
   private forgePresetIndex = 0;
   private forging = false;
   private forgeStatusText!: Phaser.GameObjects.Text;
@@ -51,15 +52,26 @@ export class LevelSelectScene extends Phaser.Scene {
 
   create(): void {
     this.cards = [];
+    this.hoveredIndex = -1;
     this.forging = false;
 
     const theme = resolveTheme('aurora');
     createBackground(this, theme, GAME.WIDTH);
 
+    // Floating cursor-reactive decorative pixel tiles on the sides!
+    new FloatingDecorTiles(this, [
+      { x: 34, y: 112 },
+      { x: 34, y: 248 },
+      { x: 34, y: 382 },
+      { x: GAME.WIDTH - 34, y: 112 },
+      { x: GAME.WIDTH - 34, y: 248 },
+      { x: GAME.WIDTH - 34, y: 382 },
+    ]);
+
     this.add
-      .text(GAME.WIDTH / 2, 34, '♪  Pick a Mixtape Track  ♫', {
+      .text(GAME.WIDTH / 2, 32, '* PICK A MIXTAPE TRACK *', {
         fontFamily: GAME.FONT,
-        fontSize: '36px',
+        fontSize: '26px',
         fontStyle: 'bold',
         color: '#fff9db',
         stroke: '#241b4d',
@@ -70,23 +82,25 @@ export class LevelSelectScene extends Phaser.Scene {
     this.add
       .text(
         GAME.WIDTH / 2,
-        68,
-        'Clear tracks to unlock Side 2  ·  Press U to unlock all tracks (Judge Shortcut)',
+        66,
+        'BEAT TRACKS TO UNLOCK SIDE 2 · PRESS U TO UNLOCK ALL (JUDGE SHORTCUT)',
         {
           fontFamily: GAME.MONO,
-          fontSize: '12px',
+          fontSize: '10px',
           color: '#ffe066',
+          backgroundColor: '#241b4ddd',
+          padding: { x: 10, y: 3 },
         },
       )
       .setOrigin(0.5);
 
-    const rowTops = [102, 266];
+    const rowTops = [100, 264];
     WORLDS.forEach((world, worldIndex) => {
-      const topY = rowTops[worldIndex] ?? 102 + worldIndex * 164;
+      const topY = rowTops[worldIndex] ?? 100 + worldIndex * 164;
       this.add
-        .text(GAME.WIDTH / 2, topY, `★  ${world.name.toUpperCase()}  ★`, {
+        .text(GAME.WIDTH / 2, topY, `-- ${world.name.toUpperCase()} --`, {
           fontFamily: GAME.MONO,
-          fontSize: '12px',
+          fontSize: '11px',
           fontStyle: 'bold',
           color: worldIndex === 0 ? '#63e6be' : '#ffdeeb',
         })
@@ -102,9 +116,9 @@ export class LevelSelectScene extends Phaser.Scene {
     this.add
       .text(
         GAME.WIDTH / 2,
-        GAME.HEIGHT - 16,
-        '← → select  ·  ENTER play  ·  1-6 quick play  ·  G ai mixtape  ·  TAB style  ·  U unlock all  ·  ESC title',
-        { fontFamily: GAME.MONO, fontSize: '11px', color: '#f3d9fa' },
+        GAME.HEIGHT - 14,
+        'ARROWS SELECT · ENTER PLAY · 1-6 QUICK · G AI MIXTAPE · TAB STYLE · U UNLOCK · ESC BACK',
+        { fontFamily: GAME.MONO, fontSize: '9px', color: '#f3d9fa' },
       )
       .setOrigin(0.5);
 
@@ -138,19 +152,33 @@ export class LevelSelectScene extends Phaser.Scene {
     });
   }
 
+  override update(time: number, delta: number): void {
+    // Smoothly levitate & bob the selected/hovered Mixtape Card!
+    const blend = Math.min(1, delta * 0.018);
+    this.cards.forEach((card, idx) => {
+      const isFocused = idx === this.selected || idx === this.hoveredIndex;
+      const bob = isFocused ? Math.sin(time * 0.006) * 2.5 : 0;
+      const targetY = card.baseY + (isFocused ? -9 + bob : 0);
+      const targetScale = isFocused ? 1.045 : 1;
+
+      card.container.y += (targetY - card.container.y) * blend;
+      const nextScale = card.container.scaleX + (targetScale - card.container.scaleX) * blend;
+      card.container.setScale(nextScale);
+    });
+  }
+
   private createCard(world: World, level: LevelDef, localIndex: number, y: number): void {
     const unlocked = save.isUnlocked(level.id);
     const count = world.levels.length;
-    const width = count > 2 ? 204 : 244;
-    const height = 118;
-    const gap = count > 2 ? 18 : 28;
+    const width = count > 2 ? 196 : 240;
+    const height = 116;
+    const gap = count > 2 ? 16 : 28;
     const total = count * width + (count - 1) * gap;
     const x = GAME.WIDTH / 2 - total / 2 + width / 2 + localIndex * (width + gap);
 
     const levelTheme = resolveTheme(level.theme);
 
-    // Sticker-pop cassette card
-    const frame = this.add.rectangle(0, 0, width, height, 0x241b4d, 0.94).setOrigin(0.5);
+    const frame = this.add.rectangle(0, 0, width, height, 0x241b4d, 0.95).setOrigin(0.5);
     frame.setStrokeStyle(2.5, 0xffffff, 0.35);
 
     const accentBar = this.add
@@ -158,9 +186,9 @@ export class LevelSelectScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     const number = this.add
-      .text(-width / 2 + 12, -height / 2 + 13, `TRK ${level.id}`, {
+      .text(-width / 2 + 10, -height / 2 + 12, `TRK ${level.id}`, {
         fontFamily: GAME.MONO,
-        fontSize: '11px',
+        fontSize: '10px',
         fontStyle: 'bold',
         color: '#fcc2d7',
       })
@@ -169,9 +197,9 @@ export class LevelSelectScene extends Phaser.Scene {
     const best = save.bestFor(level.id);
     const rankLabel = best?.rank
       ? this.add
-          .text(width / 2 - 12, -height / 2 + 12, `★ ${best.rank}`, {
+          .text(width / 2 - 10, -height / 2 + 12, `RANK ${best.rank}`, {
             fontFamily: GAME.MONO,
-            fontSize: '12px',
+            fontSize: '10px',
             fontStyle: 'bold',
             color: RANK_COLORS[best.rank],
           })
@@ -179,35 +207,35 @@ export class LevelSelectScene extends Phaser.Scene {
       : this.add.text(0, 0, '').setVisible(false);
 
     const name = this.add
-      .text(0, -10, level.name, {
+      .text(0, -10, level.name.toUpperCase(), {
         fontFamily: GAME.FONT,
-        fontSize: count > 2 ? '18px' : '20px',
+        fontSize: count > 2 ? '13px' : '15px',
         fontStyle: 'bold',
         color: unlocked ? '#fff9db' : '#868e96',
         align: 'center',
-        wordWrap: { width: width - 20 },
+        wordWrap: { width: width - 18 },
       })
       .setOrigin(0.5);
 
     const bestLine = best
       ? best.bestTimeMs !== undefined
-        ? `${formatTimeMs(best.bestTimeMs)} · ${best.score} pts`
-        : `${best.coins} stars · ${best.score} pts`
-      : 'unplayed tape';
+        ? `${formatTimeMs(best.bestTimeMs)} · ${best.score}P`
+        : `${best.coins}C · ${best.score}P`
+      : 'NEW TAPE';
 
     const stats = this.add
-      .text(0, 18, bestLine, {
+      .text(0, 19, bestLine, {
         fontFamily: GAME.MONO,
-        fontSize: '11px',
+        fontSize: '10px',
         color: '#d0bfff',
         align: 'center',
       })
       .setOrigin(0.5);
 
     const badge = this.add
-      .text(0, height / 2 - 18, unlocked ? '▶ PLAY' : '🔒 LOCKED', {
+      .text(0, height / 2 - 17, unlocked ? '> PLAY <' : '[LOCKED]', {
         fontFamily: GAME.MONO,
-        fontSize: '12px',
+        fontSize: '11px',
         fontStyle: 'bold',
         color: unlocked ? '#63e6be' : '#ff8787',
       })
@@ -226,26 +254,35 @@ export class LevelSelectScene extends Phaser.Scene {
     container.setInteractive({ useHandCursor: true });
 
     const cardIndex = this.cards.length;
-    container.on('pointerover', () => this.select(cardIndex));
+    container.on('pointerover', () => {
+      this.hoveredIndex = cardIndex;
+      if (this.selected !== cardIndex) {
+        audio.playCoinNote(cardIndex % 6);
+        this.select(cardIndex);
+      }
+    });
+    container.on('pointerout', () => {
+      if (this.hoveredIndex === cardIndex) this.hoveredIndex = -1;
+    });
     container.on('pointerdown', () => {
       this.select(cardIndex);
       this.startSelected();
     });
 
-    this.cards.push({ level, container, frame, locked: !unlocked });
+    this.cards.push({ level, container, frame, baseY: y, locked: !unlocked });
   }
 
   private createCipherForgeBar(): void {
     const barY = 468;
     const bg = this.add
-      .rectangle(GAME.WIDTH / 2, barY, 850, 56, 0x241b4d, 0.95)
+      .rectangle(GAME.WIDTH / 2, barY, 840, 54, 0x241b4d, 0.95)
       .setOrigin(0.5);
     bg.setStrokeStyle(2.5, 0xffd43b, 0.9);
 
     this.add
-      .text(GAME.WIDTH / 2 - 406, barY - 11, '♫  AI MIXTAPE STAGE FORGE  (+15% AI BONUS)', {
+      .text(GAME.WIDTH / 2 - 404, barY - 11, '* AI MIXTAPE STAGE FORGE (+15% AI BONUS)', {
         fontFamily: GAME.MONO,
-        fontSize: '12px',
+        fontSize: '11px',
         fontStyle: 'bold',
         color: '#ffe066',
       })
@@ -253,19 +290,19 @@ export class LevelSelectScene extends Phaser.Scene {
 
     this.forgeStatusText = this.add
       .text(
-        GAME.WIDTH / 2 - 406,
+        GAME.WIDTH / 2 - 404,
         barY + 11,
-        'Composes a validated bonus track via /v1 AI (or instant offline remix generator!)',
+        'FORGES VALIDATED BONUS TRACK VIA /V1 AI (OR OFFLINE REMIX GENERATOR)',
         {
           fontFamily: GAME.FONT,
-          fontSize: '12px',
+          fontSize: '9px',
           color: '#f3d9fa',
         },
       )
       .setOrigin(0, 0.5);
 
     const presetBtn = this.add
-      .rectangle(GAME.WIDTH / 2 + 186, barY, 142, 34, 0x5f3dc4, 1)
+      .rectangle(GAME.WIDTH / 2 + 186, barY, 144, 34, 0x5f3dc4, 1)
       .setOrigin(0.5)
       .setStrokeStyle(2, 0xffffff, 0.85)
       .setInteractive({ useHandCursor: true });
@@ -273,7 +310,7 @@ export class LevelSelectScene extends Phaser.Scene {
     this.forgePresetText = this.add
       .text(GAME.WIDTH / 2 + 186, barY, PRESET_LABELS[this.currentPreset()], {
         fontFamily: GAME.MONO,
-        fontSize: '11px',
+        fontSize: '10px',
         fontStyle: 'bold',
         color: '#fff9db',
       })
@@ -282,7 +319,7 @@ export class LevelSelectScene extends Phaser.Scene {
     presetBtn.on('pointerdown', () => this.cycleForgePreset());
 
     const forgeBtn = this.add
-      .rectangle(GAME.WIDTH / 2 + 340, barY, 138, 34, 0xff4d6d, 1)
+      .rectangle(GAME.WIDTH / 2 + 340, barY, 134, 34, 0xff4d6d, 1)
       .setOrigin(0.5)
       .setStrokeStyle(2, 0xffe066, 1)
       .setInteractive({ useHandCursor: true });
@@ -290,7 +327,7 @@ export class LevelSelectScene extends Phaser.Scene {
     this.add
       .text(GAME.WIDTH / 2 + 340, barY, 'REMIX [G]', {
         fontFamily: GAME.MONO,
-        fontSize: '12px',
+        fontSize: '11px',
         fontStyle: 'bold',
         color: '#ffffff',
       })
@@ -319,7 +356,7 @@ export class LevelSelectScene extends Phaser.Scene {
     const preset = this.currentPreset();
     const seed = Math.floor(100 + Math.random() * 899);
     this.forgeStatusText
-      .setText(`Composing ${PRESET_LABELS[preset]} (Tape #${seed}) via AI DJ...`)
+      .setText(`COMPOSING ${PRESET_LABELS[preset]} (TAPE #${seed}) VIA AI DJ...`)
       .setColor('#63e6be');
 
     const result = await forgeAiLevel(preset, seed);

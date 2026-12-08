@@ -53,9 +53,9 @@ export class ResultScene extends Phaser.Scene {
     }
 
     this.add
-      .text(GAME.WIDTH / 2, 84, complete ? '★  TRACK COMPLETE!  ★' : 'TAPE TANGLED!', {
+      .text(GAME.WIDTH / 2, 82, complete ? '* TRACK COMPLETE! *' : 'TAPE TANGLED!', {
         fontFamily: GAME.FONT,
-        fontSize: '48px',
+        fontSize: '36px',
         fontStyle: 'bold',
         color: complete ? '#ffe066' : '#ff8787',
         stroke: '#181136',
@@ -65,26 +65,26 @@ export class ResultScene extends Phaser.Scene {
       .setDepth(DEPTH.overlay);
 
     const subtitle = data.aiGenerated
-      ? `${level?.name ?? data.levelId}  ·  ${data.aiSource === 'live' ? 'AI FORGE (LIVE LLM)' : 'AI FORGE (OFFLINE FALLBACK)'}`
+      ? `${level?.name ?? data.levelId} · ${data.aiSource === 'live' ? 'AI FORGE (LIVE)' : 'AI FORGE (OFFLINE)'}`
       : (level?.name ?? data.levelId);
 
     this.add
-      .text(GAME.WIDTH / 2, 138, subtitle, {
+      .text(GAME.WIDTH / 2, 134, subtitle.toUpperCase(), {
         fontFamily: GAME.MONO,
-        fontSize: '15px',
-        color: '#bae6fd',
+        fontSize: '13px',
+        color: '#99e9f2',
       })
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
 
     if (complete && data.rank) {
       this.add
-        .text(GAME.WIDTH / 2 + 230, 232, data.rank, {
+        .text(GAME.WIDTH / 2 + 230, 230, data.rank, {
           fontFamily: GAME.FONT,
-          fontSize: '84px',
+          fontSize: '68px',
           fontStyle: 'bold',
           color: RANK_COLORS[data.rank],
-          stroke: '#08121f',
+          stroke: '#181136',
           strokeThickness: 10,
         })
         .setOrigin(0.5)
@@ -93,8 +93,8 @@ export class ResultScene extends Phaser.Scene {
       this.add
         .text(GAME.WIDTH / 2 + 230, 286, 'RANK MEDAL', {
           fontFamily: GAME.MONO,
-          fontSize: '11px',
-          color: '#cbd5e1',
+          fontSize: '10px',
+          color: '#f3d9fa',
         })
         .setOrigin(0.5)
         .setDepth(DEPTH.overlay);
@@ -116,12 +116,12 @@ export class ResultScene extends Phaser.Scene {
         ];
 
     this.add
-      .text(GAME.WIDTH / 2 - (complete && data.rank ? 50 : 0), 178, lines.join('\n'), {
+      .text(GAME.WIDTH / 2 - (complete && data.rank ? 56 : 0), 178, lines.join('\n'), {
         fontFamily: GAME.MONO,
-        fontSize: '16px',
-        color: '#dbe7ff',
+        fontSize: '13px',
+        color: '#fff9db',
         align: 'left',
-        lineSpacing: 7,
+        lineSpacing: 8,
       })
       .setOrigin(0.5, 0)
       .setDepth(DEPTH.overlay);
@@ -146,21 +146,21 @@ export class ResultScene extends Phaser.Scene {
     if (complete && next) {
       new Button(this, GAME.WIDTH / 2, 392, `Next: ${next.name}`, {
         primary: true,
-        width: 270,
+        width: 310,
         onClick: () => this.startNext(next.id),
       });
       new Button(this, GAME.WIDTH / 2, 452, 'Retry this level', {
-        width: 270,
+        width: 310,
         onClick: () => this.retry(),
       });
     } else {
       new Button(this, GAME.WIDTH / 2, 392, complete ? 'Back to level select' : 'Try again', {
         primary: !complete,
-        width: 270,
+        width: 310,
         onClick: () => (complete ? this.toSelect() : this.retry()),
       });
       new Button(this, GAME.WIDTH / 2, 452, 'Level select', {
-        width: 270,
+        width: 310,
         onClick: () => this.toSelect(),
       });
     }
@@ -168,11 +168,11 @@ export class ResultScene extends Phaser.Scene {
     this.add
       .text(
         GAME.WIDTH / 2,
-        GAME.HEIGHT - 24,
+        GAME.HEIGHT - 22,
         complete && next
-          ? 'ENTER  next      R  retry      ESC  level select'
-          : 'ENTER / ESC  level select      R  retry',
-        { fontFamily: GAME.MONO, fontSize: '12px', color: '#c9d6e8' },
+          ? 'ENTER NEXT · R RETRY · ESC LEVEL SELECT'
+          : 'ENTER / ESC LEVEL SELECT · R RETRY',
+        { fontFamily: GAME.MONO, fontSize: '10px', color: '#f3d9fa' },
       )
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);

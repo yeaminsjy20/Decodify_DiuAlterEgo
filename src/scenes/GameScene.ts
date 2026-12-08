@@ -27,6 +27,8 @@ import { input } from '@/systems/InputManager';
 import { LevelManager } from '@/systems/LevelManager';
 import { save } from '@/systems/SaveManager';
 import { TuningPanel } from '@/ui/TuningPanel';
+import { canPlaceCursorTile } from '@/utils/cursorTile';
+import { tileCenter } from '@/utils/math';
 import { computeRank, togglePhase } from '@/utils/phase';
 import type { LevelDef, RunResult, SignalPhase } from '@/types';
 
@@ -72,6 +74,13 @@ export class GameScene extends Phaser.Scene {
   private timerEmitAccum = 0;
   private coinCombo = 0;
   private lastCoinAt = 0;
+  private holoCursor?: Phaser.GameObjects.Image;
+  private wasPointerDown = false;
+  private activeCursorTile?: {
+    sprite: Phaser.GameObjects.Image;
+    bodyRect: Phaser.GameObjects.Rectangle;
+    expireTimer: Phaser.Time.TimerEvent;
+  };
   private tuning?: TuningPanel;
   private platformPrev = new Map<MovingPlatform, { x: number; y: number }>();
 
@@ -97,6 +106,8 @@ export class GameScene extends Phaser.Scene {
     this.timerEmitAccum = 0;
     this.coinCombo = 0;
     this.lastCoinAt = 0;
+    this.wasPointerDown = Boolean(this.game.input.activePointer?.isDown);
+    this.activeCursorTile = undefined;
     this.platformPrev.clear();
 
     gameState.startLevel(def.id);
@@ -195,10 +206,12 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.hydrateAiNpcDialogue();
+    this.setupCursorFloatingTiles();
     this.bindKeys();
 
     this.events.once('shutdown', () => {
       this.scene.stop(SCENES.HUD);
+      this.destroyActiveCursorTile();
       this.tuning?.destroy();
       this.tuning = undefined;
     });
@@ -245,6 +258,9 @@ export class GameScene extends Phaser.Scene {
     for (const echo of this.level.echoes) {
       echo.tick(scaledDelta, this.player);
     }
+
+    // Update cursor-reactive floating tile wave & holo-cursor preview
+    this.updateCursorTileSystem(time, delta);
 
     if (this.player.y > this.level.heightPx + 120) {
       this.killPlayer('fall');
@@ -373,7 +389,7 @@ export class GameScene extends Phaser.Scene {
     this.popFloatingText(
       this.player.x,
       this.player.y - 24,
-      this.activePhase === 'cyan' ? '♪ SIDE A!' : '♫ SIDE B!',
+      this.activePhase === 'cyan' ? 'SIDE A!' : 'SIDE B!',
       this.activePhase === 'cyan' ? '#63e6be' : '#ffd43b',
     );
     this.cameras.main.flash(
@@ -398,13 +414,12 @@ export class GameScene extends Phaser.Scene {
     audio.playCoinNote(this.coinCombo);
     this.burst(coin.x, coin.y, 0xffd43b, 7, true);
 
-    const note = this.coinCombo % 2 === 0 ? '♪' : '♫';
     const label =
       this.coinCombo >= 7
-        ? `★ ENCORE x${this.coinCombo + 1}!`
+        ? `* ENCORE x${this.coinCombo + 1}!`
         : this.coinCombo >= 3
-          ? `${note} GROOVY x${this.coinCombo + 1}!`
-          : `${note} +${bonus}`;
+          ? `+ GROOVY x${this.coinCombo + 1}!`
+          : `+${bonus}`;
     this.popFloatingText(
       coin.x,
       coin.y - 12,
@@ -418,8 +433,8 @@ export class GameScene extends Phaser.Scene {
     gameState.addCoin(shard.bonusPoints);
     audio.playShard();
     this.burst(shard.x, shard.y, 0xff6b9d, 14, true);
-    this.popFloatingText(shard.x, shard.y - 16, `★ GOLD VINYL +${shard.bonusPoints}!`, '#63e6be');
-    bus.emit('toast', { text: `★ GOLD VINYL SPIN! +${shard.bonusPoints} pts` });
+    this.popFloatingText(shard.x, shard.y - 16, `* VINYL +${shard.bonusPoints}!`, '#63e6be');
+    bus.emit('toast', { text: `* GOLD VINYL SPIN! +${shard.bonusPoints} PTS` });
   }
 
   private handleRelay(relay: RelayNode): void {
@@ -432,7 +447,7 @@ export class GameScene extends Phaser.Scene {
     }
     audio.playRelay();
     this.burst(relay.x, relay.y, 0x63e6be, 11, true);
-    this.popFloatingText(relay.x, relay.y - 16, '★ ENCORE!', '#99e9f2');
+    this.popFloatingText(relay.x, relay.y - 16, '* ENCORE!', '#99e9f2');
     this.hitstopMs = 28;
   }
 
@@ -507,7 +522,7 @@ export class GameScene extends Phaser.Scene {
       gameState.addScore(enemy.points);
       audio.playStomp();
       this.burst(enemy.x, enemy.y, 0xff6b9d, 12, true);
-      this.popFloatingText(enemy.x, enemy.y - 16, `BOP! +${enemy.points} ★`, '#fcc2d7');
+      this.popFloatingText(enemy.x, enemy.y - 16, `BOP! +${enemy.points}`, '#fcc2d7');
       this.cameras.main.shake(65, 0.0035);
       this.hitstopMs = 35;
       return;
@@ -647,7 +662,7 @@ export class GameScene extends Phaser.Scene {
 
     audio.playWin();
     this.celebrateConfetti(this.player.x, this.player.y - 20);
-    this.popFloatingText(this.player.x, this.player.y - 38, '★ STAGE CLEAR! ★', '#ffe066');
+    this.popFloatingText(this.player.x, this.player.y - 38, '* STAGE CLEAR! *', '#ffe066');
     this.cameras.main.flash(180, 255, 245, 220);
 
     this.time.delayedCall(620, () => this.finishRun('complete', timeMs, deaths, rank));
@@ -684,6 +699,174 @@ export class GameScene extends Phaser.Scene {
     if (this.finished || this.dying) return;
     this.scene.pause();
     this.scene.launch(SCENES.PAUSE, { levelId: this.levelDef.id });
+  }
+
+  /* ------------------------------------------- cursor floating tiles */
+
+  private setupCursorFloatingTiles(): void {
+    // Ensure parallel HudScene above GameScene never blocks pointer events
+    this.input.setGlobalTopOnly(false);
+
+    this.holoCursor = this.add
+      .image(-100, -100, TEX.holoCursorTile)
+      .setDepth(DEPTH.effects - 1)
+      .setAlpha(0)
+      .setVisible(false);
+
+    this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+      if (this.finished || this.dying || this.scene.isPaused()) return;
+      if (pointer.y <= 58 || pointer.y >= GAME.HEIGHT) return;
+      // Ignore clicks on top-right Pause button area
+      if (pointer.x > GAME.WIDTH - 48 && pointer.y < 58) return;
+      const worldX = pointer.x + this.cameras.main.scrollX;
+      const worldY = pointer.y + this.cameras.main.scrollY;
+      const col = Math.floor(worldX / this.level.tileSize);
+      const row = Math.floor(worldY / this.level.tileSize);
+      this.tryConjureFloatingTile(col, row);
+    });
+  }
+
+  private updateCursorTileSystem(time: number, delta: number): void {
+    const pointer = this.game.input.activePointer;
+    const hasCoords = pointer.x > 0 || pointer.y > 0;
+    const inPlayArea =
+      hasCoords &&
+      pointer.y > 58 &&
+      pointer.y < GAME.HEIGHT &&
+      pointer.x >= 0 &&
+      pointer.x <= GAME.WIDTH;
+    const worldX = pointer.x + this.cameras.main.scrollX;
+    const worldY = pointer.y + this.cameras.main.scrollY;
+
+    // 1. Magnetic hover-float wave across all nearby tiles under the cursor!
+    this.level.updateCursorHover(worldX, worldY, inPlayArea, delta);
+
+    // 2. Fallback held-click check in case pointerdown started before scene focus
+    const isDown = pointer.isDown;
+    if (isDown && !this.wasPointerDown && inPlayArea && !this.finished && !this.dying) {
+      const col = Math.floor(worldX / this.level.tileSize);
+      const row = Math.floor(worldY / this.level.tileSize);
+      this.tryConjureFloatingTile(col, row);
+    }
+    this.wasPointerDown = isDown;
+
+    // 3. Floating Holo-Tile preview tracking the cursor in empty air
+    if (!this.holoCursor) return;
+    if (!inPlayArea) {
+      this.holoCursor.setVisible(false);
+      return;
+    }
+
+    const ts = this.level.tileSize;
+    const col = Math.floor(worldX / ts);
+    const row = Math.floor(worldY / ts);
+    const placeable = canPlaceCursorTile({
+      col,
+      row,
+      widthTiles: this.level.widthTiles,
+      heightTiles: this.level.heightTiles,
+      hasTerrainAt: (c, r) => this.level.hasTileAt(c, r),
+      playerTileX: this.player.x / ts,
+      playerTileY: this.player.y / ts,
+    });
+
+    if (!placeable) {
+      this.holoCursor.setVisible(false);
+      return;
+    }
+
+    const cx = tileCenter(col, ts);
+    const cy = tileCenter(row, ts) + Math.sin(time * 0.008) * 4;
+    this.holoCursor
+      .setPosition(cx, cy)
+      .setVisible(true)
+      .setAlpha(0.72 + 0.22 * Math.sin(time * 0.01));
+  }
+
+  private tryConjureFloatingTile(col: number, row: number): void {
+    const ts = this.level.tileSize;
+    const ok = canPlaceCursorTile({
+      col,
+      row,
+      widthTiles: this.level.widthTiles,
+      heightTiles: this.level.heightTiles,
+      hasTerrainAt: (c, r) => this.level.hasTileAt(c, r),
+      playerTileX: this.player.x / ts,
+      playerTileY: this.player.y / ts,
+    });
+    if (!ok) return;
+
+    this.destroyActiveCursorTile();
+
+    const cx = tileCenter(col, ts);
+    const cy = tileCenter(row, ts);
+
+    const sprite = this.add
+      .image(cx, cy, TEX.cursorFloatTile)
+      .setDepth(DEPTH.oneway + 1)
+      .setScale(0.4);
+
+    this.tweens.add({
+      targets: sprite,
+      scale: 1,
+      duration: 150,
+      ease: 'Back.easeOut',
+    });
+
+    this.tweens.add({
+      targets: sprite,
+      y: cy - 4,
+      duration: 550,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut',
+    });
+
+    // One-way physics cushion: jump up through from below, stand firmly on top!
+    const bodyRect = this.add.rectangle(cx, cy - 2, ts, 14, 0x000000, 0);
+    this.physics.add.existing(bodyRect, true);
+    const staticBody = bodyRect.body as Phaser.Physics.Arcade.StaticBody;
+    staticBody.checkCollision.down = false;
+    staticBody.checkCollision.left = false;
+    staticBody.checkCollision.right = false;
+    this.level.oneways.add(bodyRect);
+
+    audio.playCoinNote(4);
+    this.burst(cx, cy, 0x63e6be, 8, true);
+    this.popFloatingText(cx, cy - 18, 'FLOAT TILE!', '#99e9f2');
+
+    // Blink warning before vanishing after 4 seconds
+    this.time.delayedCall(3100, () => {
+      if (sprite.active) {
+        this.tweens.add({
+          targets: sprite,
+          alpha: 0.25,
+          duration: 130,
+          yoyo: true,
+          repeat: 3,
+        });
+      }
+    });
+
+    const expireTimer = this.time.delayedCall(4000, () => {
+      if (this.activeCursorTile?.sprite === sprite) {
+        this.burst(cx, cy, 0xffe066, 6, true);
+        this.destroyActiveCursorTile();
+      }
+    });
+
+    this.activeCursorTile = { sprite, bodyRect, expireTimer };
+  }
+
+  private destroyActiveCursorTile(): void {
+    if (!this.activeCursorTile) return;
+    const { sprite, bodyRect, expireTimer } = this.activeCursorTile;
+    expireTimer.remove(false);
+    if (sprite.active) sprite.destroy();
+    if (bodyRect.active) {
+      this.level.oneways.remove(bodyRect, true, true);
+    }
+    this.activeCursorTile = undefined;
   }
 
   /* -------------------------------------------------------- platform ride */
@@ -759,7 +942,7 @@ export class GameScene extends Phaser.Scene {
     const txt = this.add
       .text(x, y, label, {
         fontFamily: GAME.FONT,
-        fontSize: '14px',
+        fontSize: '11px',
         fontStyle: 'bold',
         color,
         stroke: '#241b4d',

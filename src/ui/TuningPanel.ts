@@ -35,10 +35,10 @@ export class TuningPanel {
       .rectangle(0, 0, width, height, 0x0b1220, 0.9)
       .setStrokeStyle(2, 0x3a465a, 1);
 
-    this.text = scene.add.text(-width / 2 + 16, -height / 2 + 12, '', {
+    this.text = scene.add.text(-width / 2 + 14, -height / 2 + 12, '', {
       fontFamily: GAME.MONO,
-      fontSize: '12px',
-      color: '#dbe7ff',
+      fontSize: '10px',
+      color: '#fff9db',
       lineSpacing: 4,
     });
 
@@ -99,7 +99,7 @@ export class TuningPanel {
 
     TUNING_KEYS.forEach((key, i) => {
       const meta = TUNING_META[key];
-      const marker = i === this.index ? '▶' : ' ';
+      const marker = i === this.index ? '>' : ' ';
       const name = meta.label.padEnd(20, ' ');
       const value = meta.step < 1 ? TUNING[key].toFixed(2) : Math.round(TUNING[key]).toString();
       lines.push(`${marker} ${name} ${value.padStart(6, ' ')}`);

@@ -39,10 +39,12 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
     scene.groups.npcs.add(this);
 
     this.label = scene.add
-      .text(x, y + 19, this.npcName, {
+      .text(x, y + 19, this.npcName.toUpperCase(), {
         fontFamily: GAME.FONT,
-        fontSize: '11px',
-        color: '#dbe7ff',
+        fontSize: '9px',
+        color: '#ffe066',
+        stroke: '#241b4d',
+        strokeThickness: 3,
       })
       .setOrigin(0.5, 0)
       .setDepth(DEPTH.npcs);
@@ -81,12 +83,12 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
     const bubble = this.scene.add
       .text(this.x, this.y - 24, line, {
         fontFamily: GAME.FONT,
-        fontSize: '12px',
-        color: '#0d1117',
-        backgroundColor: '#f4f8ff',
+        fontSize: '10px',
+        color: '#241b4d',
+        backgroundColor: '#fff9db',
         padding: { x: 8, y: 6 },
         align: 'center',
-        wordWrap: { width: 200 },
+        wordWrap: { width: 230 },
       })
       .setOrigin(0.5, 1)
       .setDepth(DEPTH.npcs + 1)

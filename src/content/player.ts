@@ -64,6 +64,8 @@ export class SignalRunner extends Player {
   private wasOnGround = false;
   private wasRising = false;
   private dashCounter = 0;
+  private flipTween?: Phaser.Tweens.Tween;
+  private squashTween?: Phaser.Tweens.Tween;
 
   get isDashing(): boolean {
     return this.dashRemainingMs > 0;
@@ -97,6 +99,14 @@ export class SignalRunner extends Player {
     this.rechargeDash();
     this.squash(0.8, 1.28);
     this.doJoyFlip();
+  }
+
+  override kill(): void {
+    this.flipTween?.stop();
+    this.squashTween?.stop();
+    this.setAngle(0);
+    this.setScale(1, 1);
+    super.kill();
   }
 
   override update(time: number, delta: number): void {
@@ -193,9 +203,10 @@ export class SignalRunner extends Player {
 
   /** Playful 360-degree mid-air somersault spin (visual only; Arcade body never rotates). */
   private doJoyFlip(): void {
+    this.flipTween?.stop();
     const spinDir = this.direction >= 0 ? 360 : -360;
     this.setAngle(0);
-    this.scene.tweens.add({
+    this.flipTween = this.scene.tweens.add({
       targets: this,
       angle: spinDir,
       duration: 310,
@@ -205,8 +216,9 @@ export class SignalRunner extends Player {
   }
 
   private squash(scaleX: number, scaleY: number): void {
+    this.squashTween?.stop();
     this.setScale(scaleX, scaleY);
-    this.scene.tweens.add({
+    this.squashTween = this.scene.tweens.add({
       targets: this,
       scaleX: 1,
       scaleY: 1,

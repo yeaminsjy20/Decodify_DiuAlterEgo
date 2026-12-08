@@ -1,24 +1,18 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME } from '@/config/game';
+import { TEX } from '@/core/textures';
 import type { Theme } from '@/types';
 
 /**
- * Whimsical "Cassette Carnival & Toybox Symphony" parallax backdrop!
- *
- * Layers:
- *  1. Twinkling sky stars & floating musical notes (♪ ♫ ★)
- *  2. Spinning Golden Vinyl-Sun / Turntable Moon pinned in the sky
- *  3. Colorful Carnival Pennant Bunting draped overhead
- *  4. Rounded Toy-Equalizer Skyline bars
- *  5. Two layers of bouncy rolling Sticker-Book Hills
- *  6. Smiling Puffy Sticker-Clouds
+ * Whimsical "Cassette Carnival & Toybox Symphony" pixel-clean parallax backdrop!
+ * Uses pure Phaser Graphics + procedural pixel star sprites (zero missing font glyphs).
  */
 export function createBackground(scene: Phaser.Scene, theme: Theme, widthPx: number): void {
   scene.cameras.main.setBackgroundColor(theme.sky);
 
   const isNight = ((theme.sky >> 16) & 0xff) < 0x55;
 
-  // 1. Twinkling stars & floating musical notes across the sky
+  // 1. Twinkling pixel stars across the sky
   const sparkles = scene.add
     .graphics()
     .setScrollFactor(0.06)
@@ -26,45 +20,44 @@ export function createBackground(scene: Phaser.Scene, theme: Theme, widthPx: num
   const sparkleWidth = widthPx * 0.08 + GAME.WIDTH;
   const candyPalette = [0xffe066, 0xff8787, 0x63e6be, 0x99e9f2, 0xffffff];
   let starSeed = 23;
-  for (let i = 0; i < 42; i++) {
+  for (let i = 0; i < 44; i++) {
     starSeed = (starSeed * 1103515245 + 12345) & 0x7fffffff;
     const sx = (starSeed % Math.max(1, Math.floor(sparkleWidth))) + 12;
     starSeed = (starSeed * 1103515245 + 12345) & 0x7fffffff;
     const sy = 26 + (starSeed % (GAME.HEIGHT - 210));
     const col = candyPalette[i % candyPalette.length] ?? 0xffffff;
-    sparkles.fillStyle(col, isNight ? 0.72 : 0.45);
-    sparkles.fillCircle(sx, sy, i % 4 === 0 ? 2.6 : 1.6);
+    sparkles.fillStyle(col, isNight ? 0.75 : 0.5);
+    const sz = i % 4 === 0 ? 4 : 2;
+    sparkles.fillRect(Math.floor(sx), Math.floor(sy), sz, sz);
   }
 
-  // Gentle floating musical notes (♪ / ♫) in deep parallax
-  const noteGlyphs = ['♪', '♫', '★', '♪', '♫'];
-  const noteColors = ['#ffe066', '#ff8787', '#63e6be', '#a5d8ff', '#fcc2d7'];
-  for (let i = 0; i < 8; i++) {
-    const nx = 90 + i * 165;
-    const ny = 95 + (i % 3) * 58;
-    const note = scene.add
-      .text(nx, ny, noteGlyphs[i % noteGlyphs.length] ?? '♪', {
-        fontFamily: GAME.FONT,
-        fontSize: i % 2 === 0 ? '20px' : '16px',
-        color: noteColors[i % noteColors.length] ?? '#ffe066',
-      })
-      .setOrigin(0.5)
-      .setAlpha(isNight ? 0.48 : 0.38)
-      .setScrollFactor(0.12)
-      .setDepth(DEPTH.hills - 3);
+  // Gentle floating pixel star sprites in deep parallax
+  if (scene.textures.exists(TEX.starParticle)) {
+    const starTints = [0xffe066, 0xff8787, 0x63e6be, 0x99e9f2, 0xfcc2d7];
+    for (let i = 0; i < 8; i++) {
+      const nx = 90 + i * 165;
+      const ny = 96 + (i % 3) * 56;
+      const star = scene.add
+        .image(nx, ny, TEX.starParticle)
+        .setTint(starTints[i % starTints.length] ?? 0xffe066)
+        .setAlpha(isNight ? 0.55 : 0.42)
+        .setScale(i % 2 === 0 ? 1.15 : 0.85)
+        .setScrollFactor(0.12)
+        .setDepth(DEPTH.hills - 3);
 
-    scene.tweens.add({
-      targets: note,
-      y: ny - 12,
-      angle: { from: -8, to: 8 },
-      duration: 1600 + (i % 4) * 320,
-      yoyo: true,
-      repeat: -1,
-      ease: 'Sine.easeInOut',
-    });
+      scene.tweens.add({
+        targets: star,
+        y: ny - 12,
+        angle: { from: -12, to: 12 },
+        duration: 1600 + (i % 4) * 320,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut',
+      });
+    }
   }
 
-  // 2. Spinning Vinyl-Record Sun / Moon pinned to upper-right sky
+  // 2. Golden Vinyl-Record Sun / Moon pinned to upper-right sky
   const vinyl = scene.add
     .graphics()
     .setScrollFactor(0)
@@ -83,7 +76,7 @@ export function createBackground(scene: Phaser.Scene, theme: Theme, widthPx: num
   vinyl.fillStyle(0xfff9db, 1);
   vinyl.fillCircle(vx, vy, 5);
 
-  // 3. Cheerful Carnival Pennant Bunting draped along the top!
+  // 3. Cheerful Carnival Pennant Bunting draped along the top
   const bunting = scene.add
     .graphics()
     .setScrollFactor(0.18)
@@ -111,7 +104,7 @@ export function createBackground(scene: Phaser.Scene, theme: Theme, widthPx: num
     }
   }
 
-  // 4. Soft Rounded Equalizer-Bar Skyline behind the hills
+  // 4. Rounded Equalizer-Bar Skyline behind the hills
   const eqWidth = widthPx * 0.2 + GAME.WIDTH;
   const eq = scene.add
     .graphics()
@@ -125,7 +118,7 @@ export function createBackground(scene: Phaser.Scene, theme: Theme, widthPx: num
     eq.fillRoundedRect(x, GAME.HEIGHT - barH - 40, 26, barH + 50, 10);
   }
 
-  // 5. Rolling Sticker-Book Hills (Far + Near with crisp highlight rims)
+  // 5. Rolling Sticker-Book Hills
   const farWidth = widthPx * 0.25 + GAME.WIDTH;
   const far = scene.add.graphics().setScrollFactor(0.25).setDepth(DEPTH.hills);
   for (let x = -80; x < farWidth + 200; x += 180) {
@@ -147,7 +140,7 @@ export function createBackground(scene: Phaser.Scene, theme: Theme, widthPx: num
     near.fillEllipse(x, GAME.HEIGHT + 18, 420, 210);
   }
 
-  // 6. Smiling Puffy Sticker-Clouds!
+  // 6. Smiling Puffy Sticker-Clouds
   const cloudWidth = widthPx * 0.12 + GAME.WIDTH;
   const clouds = scene.add.graphics().setScrollFactor(0.12).setDepth(DEPTH.clouds);
   let seed = 3;
@@ -159,13 +152,12 @@ export function createBackground(scene: Phaser.Scene, theme: Theme, widthPx: num
     clouds.fillEllipse(x - 28, y - 8, 72, 28);
 
     if (!isNight) {
-      // Tiny cute cloud eyes & rosy cheeks!
       clouds.fillStyle(0x3b1847, 0.55);
-      clouds.fillCircle(x + 24, y - 10, 2);
-      clouds.fillCircle(x + 42, y - 10, 2);
+      clouds.fillRect(x + 23, y - 11, 3, 3);
+      clouds.fillRect(x + 41, y - 11, 3, 3);
       clouds.fillStyle(0xff8787, 0.55);
-      clouds.fillCircle(x + 19, y - 6, 2.2);
-      clouds.fillCircle(x + 47, y - 6, 2.2);
+      clouds.fillRect(x + 18, y - 7, 4, 3);
+      clouds.fillRect(x + 46, y - 7, 4, 3);
     }
   }
 }

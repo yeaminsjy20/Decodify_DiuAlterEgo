@@ -38,6 +38,10 @@ export const TEX = {
   tilePhaseAGhost: 'tile-phase-a-ghost',
   tilePhaseB: 'tile-phase-b',
   tilePhaseBGhost: 'tile-phase-b-ghost',
+  holoCursorTile: 'holo-cursor-tile',
+  cursorFloatTile: 'cursor-float-tile',
+  heartFull: 'heart-full',
+  heartEmpty: 'heart-empty',
   scanlines: 'crt-scanlines',
 } as const;
 
@@ -233,6 +237,108 @@ function drawCyberOneway(ctx: Ctx): void {
   ctx.fill();
   circle(ctx, 26, 10, 1.8);
   ctx.fill();
+}
+
+function drawPixelHeart(ctx: Ctx, filled: boolean): void {
+  ctx.clearRect(0, 0, 18, 18);
+  // 9x8 pixel-art heart grid scaled 2x -> 18x16 crisp pixels!
+  const mask = [
+    '.##...##.',
+    '####.####',
+    '#########',
+    '#########',
+    '.#######.',
+    '..#####..',
+    '...###...',
+    '....#....',
+  ];
+  const rim = '#241b4d';
+  const main = filled ? '#ff4d6d' : '#4a3b7a';
+  const shine = filled ? '#fff0f6' : '#705ca8';
+
+  // Outline pass
+  ctx.fillStyle = rim;
+  mask.forEach((row, ry) => {
+    for (let rx = 0; rx < row.length; rx++) {
+      if (row[rx] === '#') {
+        ctx.fillRect(rx * 2 - 1, ry * 2, 4, 3);
+      }
+    }
+  });
+
+  // Fill pass
+  ctx.fillStyle = main;
+  mask.forEach((row, ry) => {
+    for (let rx = 0; rx < row.length; rx++) {
+      if (row[rx] === '#') {
+        ctx.fillRect(rx * 2, ry * 2 + 1, 2, 2);
+      }
+    }
+  });
+
+  // Pixel shine highlight on top-left lobe
+  ctx.fillStyle = shine;
+  ctx.fillRect(4, 5, 2, 2);
+  if (filled) ctx.fillRect(2, 7, 2, 2);
+}
+
+function drawHoloCursorTile(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 32, 32);
+  // Translucent pixel-bracket reticle tile that floats under the player's cursor!
+  ctx.fillStyle = 'rgba(99, 230, 190, 0.16)';
+  ctx.fillRect(3, 3, 26, 26);
+
+  // Crisp pixel corner brackets (L-shapes)
+  ctx.fillStyle = '#ffe066';
+  // Top-left
+  ctx.fillRect(1, 1, 8, 3);
+  ctx.fillRect(1, 1, 3, 8);
+  // Top-right
+  ctx.fillRect(23, 1, 8, 3);
+  ctx.fillRect(28, 1, 3, 8);
+  // Bottom-left
+  ctx.fillRect(1, 28, 8, 3);
+  ctx.fillRect(1, 23, 3, 8);
+  // Bottom-right
+  ctx.fillRect(23, 28, 8, 3);
+  ctx.fillRect(28, 23, 3, 8);
+
+  // Center pixel plus / sparkle
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(15, 12, 2, 8);
+  ctx.fillRect(12, 15, 8, 2);
+}
+
+function drawCursorFloatTile(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 32, 32);
+  // Conjured Floating Melody Cloud-Pad!
+  // White pixel sticker border
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(2, 3, 28, 20);
+  ctx.fillRect(1, 5, 30, 16);
+
+  // Candy lavender-mint cushion fill
+  ctx.fillStyle = '#5f3dc4';
+  ctx.fillRect(3, 5, 26, 16);
+
+  // Mint top deck bar
+  ctx.fillStyle = '#63e6be';
+  ctx.fillRect(3, 5, 26, 5);
+  ctx.fillStyle = '#e6fcf5';
+  ctx.fillRect(5, 6, 10, 2);
+
+  // Golden pixel note in center
+  ctx.fillStyle = '#ffe066';
+  ctx.fillRect(13, 15, 4, 3);
+  ctx.fillRect(16, 11, 2, 6);
+  ctx.fillRect(17, 11, 4, 2);
+
+  // Little floating thruster sparkles underneath
+  ctx.fillStyle = '#ffe066';
+  ctx.fillRect(7, 25, 4, 2);
+  ctx.fillRect(21, 25, 4, 2);
+  ctx.fillStyle = '#ff6b9d';
+  ctx.fillRect(14, 27, 4, 2);
 }
 
 function drawScanlines(ctx: Ctx): void {
@@ -939,6 +1045,10 @@ export function createGameTextures(scene: Phaser.Scene): void {
   makeCanvas(scene, TEX.tileCyberFill, 32, 32, drawCyberFill);
   makeCanvas(scene, TEX.tileCyberTop, 32, 32, drawCyberTop);
   makeCanvas(scene, TEX.tileCyberOneway, 32, 32, drawCyberOneway);
+  makeCanvas(scene, TEX.holoCursorTile, 32, 32, drawHoloCursorTile);
+  makeCanvas(scene, TEX.cursorFloatTile, 32, 32, drawCursorFloatTile);
+  makeCanvas(scene, TEX.heartFull, 18, 18, (ctx) => drawPixelHeart(ctx, true));
+  makeCanvas(scene, TEX.heartEmpty, 18, 18, (ctx) => drawPixelHeart(ctx, false));
   makeCanvas(scene, TEX.scanlines, 4, 4, drawScanlines);
   makeCanvas(scene, TEX.tilePhaseA, 32, 32, (ctx) =>
     drawPhaseSolid(ctx, '#22b8cf', '#99e9f2', '#0b7285', false),

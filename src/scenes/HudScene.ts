@@ -17,8 +17,9 @@ interface HudData {
 }
 
 /**
- * Parallel HUD scene: coins, score, speedrun timer, live Signal Phase badge,
- * Dash charge pip, Cipher Key counter, AI Oracle status pill, and toasts.
+ * Pixel-Art Heads-Up Display: coins, score, speedrun timer, Side-A/Side-B tape
+ * badge, Boogie Dash badge, centered `[ D E C O D E ]` letter sub-banner,
+ * pixel-art Heart sprites, AI DJ status pill, and crisp pixel toasts.
  */
 export class HudScene extends Phaser.Scene {
   private coinsText!: Phaser.GameObjects.Text;
@@ -27,9 +28,9 @@ export class HudScene extends Phaser.Scene {
   private phasePill!: Phaser.GameObjects.Text;
   private dashPill!: Phaser.GameObjects.Text;
   private keysPill!: Phaser.GameObjects.Text;
-  private scanlineOverlay?: Phaser.GameObjects.TileSprite;
   private aiPill!: Phaser.GameObjects.Text;
-  private livesText!: Phaser.GameObjects.Text;
+  private heartSprites: Phaser.GameObjects.Image[] = [];
+  private scanlineOverlay?: Phaser.GameObjects.TileSprite;
   private toast!: Phaser.GameObjects.Text;
   private touch?: TouchControls;
   private unsubscribers: Array<() => void> = [];
@@ -41,155 +42,159 @@ export class HudScene extends Phaser.Scene {
 
   create(data: HudData): void {
     this.levelId = data.levelId ?? gameState.currentLevelId;
+    this.heartSprites = [];
     const level = getLevel(this.levelId);
 
     this.add
-      .rectangle(0, 0, GAME.WIDTH, 56, 0x241b4d, 0.82)
+      .rectangle(0, 0, GAME.WIDTH, 56, 0x241b4d, 0.88)
       .setOrigin(0)
       .setScrollFactor(0)
       .setDepth(DEPTH.hud - 1);
 
     this.add
-      .rectangle(0, 56, GAME.WIDTH, 3, 0xffd43b, 0.75)
+      .rectangle(0, 56, GAME.WIDTH, 3, 0xffd43b, 0.85)
       .setOrigin(0)
       .setScrollFactor(0)
       .setDepth(DEPTH.hud - 1);
 
-    // Left: Coins, Score, Dash & Phase pills
-    this.add.image(26, 28, TEX.coin).setScrollFactor(0).setDepth(DEPTH.hud);
+    // Left cluster: Coin icon, count, score, Side pill, Boogie pill
+    this.add.image(22, 28, TEX.coin).setScrollFactor(0).setDepth(DEPTH.hud);
 
     this.coinsText = this.add
-      .text(44, 28, '', { fontFamily: GAME.FONT, fontSize: '18px', color: '#ffe9a8' })
+      .text(38, 28, '', { fontFamily: GAME.FONT, fontSize: '14px', color: '#ffe066' })
       .setOrigin(0, 0.5)
       .setDepth(DEPTH.hud);
 
     this.scoreText = this.add
-      .text(98, 28, '', { fontFamily: GAME.MONO, fontSize: '13px', color: '#dbe7ff' })
+      .text(88, 28, '', { fontFamily: GAME.MONO, fontSize: '11px', color: '#f3d9fa' })
       .setOrigin(0, 0.5)
       .setDepth(DEPTH.hud);
 
     this.phasePill = this.add
-      .text(220, 28, '♪ SIDE A', {
+      .text(204, 28, 'SIDE A', {
         fontFamily: GAME.MONO,
-        fontSize: '12px',
+        fontSize: '10px',
         fontStyle: 'bold',
         color: '#083344',
         backgroundColor: '#63e6be',
-        padding: { x: 8, y: 4 },
+        padding: { x: 6, y: 4 },
       })
       .setOrigin(0, 0.5)
       .setDepth(DEPTH.hud);
 
     this.dashPill = this.add
-      .text(314, 28, 'BOOGIE ●', {
+      .text(286, 28, 'DASH ON', {
         fontFamily: GAME.MONO,
-        fontSize: '12px',
+        fontSize: '10px',
         fontStyle: 'bold',
         color: '#241b4d',
         backgroundColor: '#ffe066',
-        padding: { x: 7, y: 4 },
+        padding: { x: 6, y: 4 },
       })
       .setOrigin(0, 0.5)
       .setDepth(DEPTH.hud);
 
-    // Center: Level name + Speedrun timer
+    // Center: Track name + Speedrun timer
     this.add
-      .text(GAME.WIDTH / 2 + 30, 14, level?.name ?? '', {
+      .text(GAME.WIDTH / 2 + 24, 13, (level?.name ?? '').toUpperCase(), {
         fontFamily: GAME.FONT,
-        fontSize: '15px',
+        fontSize: '13px',
         fontStyle: 'bold',
-        color: '#ffffff',
+        color: '#fff9db',
       })
       .setOrigin(0.5, 0)
       .setDepth(DEPTH.hud)
-      .setShadow(0, 2, '#00000088', 3);
+      .setShadow(0, 2, '#120a2a', 0);
 
     this.timerText = this.add
-      .text(GAME.WIDTH / 2 + 30, 35, formatTimeMs(gameState.levelElapsedMs), {
+      .text(GAME.WIDTH / 2 + 24, 34, formatTimeMs(gameState.levelElapsedMs), {
         fontFamily: GAME.MONO,
-        fontSize: '12px',
-        color: '#93c5fd',
+        fontSize: '11px',
+        color: '#99e9f2',
       })
       .setOrigin(0.5, 0)
       .setDepth(DEPTH.hud);
 
-    // Keys badge (only visible when level has cipher keys)
+    // Centered sub-banner below top HUD for `[ D E C O D E ]` Cipher Letters (zero overlap!)
     this.keysPill = this.add
-      .text(GAME.WIDTH - 285, 28, '', {
+      .text(GAME.WIDTH / 2 + 24, 74, '', {
         fontFamily: GAME.MONO,
-        fontSize: '12px',
+        fontSize: '11px',
         fontStyle: 'bold',
-        color: '#fef08a',
-        backgroundColor: '#451a03cc',
-        padding: { x: 7, y: 4 },
+        color: '#ffe066',
+        backgroundColor: '#241b4de8',
+        padding: { x: 10, y: 4 },
       })
       .setOrigin(0.5)
       .setDepth(DEPTH.hud)
       .setVisible((data.keysRequired ?? 0) > 0);
 
-    // AI Status badge
+    // Right cluster: AI status pill + Pixel-Art Hearts + `[II]` Pause button
     this.aiPill = this.add
-      .text(GAME.WIDTH - 180, 28, 'AI: READY [H]', {
+      .text(GAME.WIDTH - 190, 28, 'AI:READY [H]', {
         fontFamily: GAME.MONO,
-        fontSize: '11px',
+        fontSize: '10px',
         fontStyle: 'bold',
-        color: '#bae6fd',
-        backgroundColor: '#0f2744cc',
-        padding: { x: 7, y: 4 },
+        color: '#99e9f2',
+        backgroundColor: '#3b287add',
+        padding: { x: 6, y: 4 },
       })
       .setOrigin(0.5)
       .setDepth(DEPTH.hud);
 
-    // Right: Lives + Pause button
-    this.livesText = this.add
-      .text(GAME.WIDTH - 54, 28, '', { fontFamily: GAME.FONT, fontSize: '19px', color: '#fb7185' })
-      .setOrigin(1, 0.5)
-      .setDepth(DEPTH.hud);
+    for (let i = 0; i < 3; i++) {
+      const heart = this.add
+        .image(GAME.WIDTH - 104 + i * 22, 28, TEX.heartFull)
+        .setScrollFactor(0)
+        .setDepth(DEPTH.hud);
+      this.heartSprites.push(heart);
+    }
 
     this.add
-      .text(GAME.WIDTH - 22, 28, '❚❚', {
+      .text(GAME.WIDTH - 24, 28, 'II', {
         fontFamily: GAME.MONO,
-        fontSize: '16px',
-        color: '#ffffff',
+        fontSize: '12px',
+        fontStyle: 'bold',
+        color: '#fff9db',
+        backgroundColor: '#5f3dc4',
+        padding: { x: 5, y: 3 },
       })
       .setOrigin(0.5)
       .setDepth(DEPTH.hud)
       .setInteractive({ useHandCursor: true })
       .on('pointerdown', () => this.pauseGame());
 
-    // Bottom mini controls bar
+    // Bottom pixel controls legend (mentions cursor floating tiles!)
     this.add
       .text(
         GAME.WIDTH / 2,
-        GAME.HEIGHT - 12,
-        'SHIFT/E flip tape (♪/♫)  ·  X boogie dash  ·  H dj ai hint  ·  M mute  ·  R restart  ·  ~ tune',
+        GAME.HEIGHT - 10,
+        'SHIFT flip tape · X dash · CLICK air: float tile · H ai hint · M mute · R retry',
         {
           fontFamily: GAME.MONO,
-          fontSize: '11px',
+          fontSize: '9px',
           color: '#fff9db',
-          backgroundColor: '#241b4dbb',
+          backgroundColor: '#241b4dcc',
           padding: { x: 10, y: 3 },
         },
       )
       .setOrigin(0.5, 1)
       .setDepth(DEPTH.hud);
 
-    // Floating toast notification
     this.toast = this.add
-      .text(GAME.WIDTH / 2, GAME.HEIGHT - 56, '', {
+      .text(GAME.WIDTH / 2, GAME.HEIGHT - 54, '', {
         fontFamily: GAME.FONT,
-        fontSize: '15px',
-        color: '#ffffff',
-        backgroundColor: '#0b1220e0',
-        padding: { x: 14, y: 8 },
+        fontSize: '11px',
+        color: '#fff9db',
+        backgroundColor: '#241b4dee',
+        padding: { x: 12, y: 8 },
         align: 'center',
-        wordWrap: { width: 680 },
+        wordWrap: { width: 700 },
       })
       .setOrigin(0.5)
       .setDepth(DEPTH.hud)
       .setAlpha(0);
 
-    // Subtle toggleable CRT scanlines overlay (respects AssistSettings.scanlines)
     if (this.textures.exists(TEX.scanlines)) {
       this.scanlineOverlay = this.add
         .tileSprite(0, 0, GAME.WIDTH, GAME.HEIGHT, TEX.scanlines)
@@ -241,39 +246,33 @@ export class HudScene extends Phaser.Scene {
     });
   }
 
+  override update(): void {
+    if (this.scanlineOverlay) {
+      this.scanlineOverlay.setVisible(assist.scanlines);
+    }
+  }
+
   private refreshStats(): void {
     this.coinsText.setText(`${gameState.coins}`);
     this.scoreText.setText(`PTS ${gameState.score}`);
-    const filled = '♥'.repeat(gameState.lives);
-    const empty = '♡'.repeat(Math.max(0, 3 - gameState.lives));
-    this.livesText.setText(filled + empty);
+    this.heartSprites.forEach((heart, idx) => {
+      heart.setTexture(idx < gameState.lives ? TEX.heartFull : TEX.heartEmpty);
+    });
   }
 
   private updatePhase(phase: SignalPhase): void {
     if (phase === 'cyan') {
-      this.phasePill
-        .setText('♪ SIDE A')
-        .setColor('#083344')
-        .setBackgroundColor('#63e6be');
+      this.phasePill.setText('SIDE A').setColor('#083344').setBackgroundColor('#63e6be');
     } else {
-      this.phasePill
-        .setText('♫ SIDE B')
-        .setColor('#451a03')
-        .setBackgroundColor('#ff922b');
+      this.phasePill.setText('SIDE B').setColor('#451a03').setBackgroundColor('#ff922b');
     }
   }
 
   private updateDash(ready: boolean): void {
     if (ready) {
-      this.dashPill.setText('BOOGIE ●').setColor('#241b4d').setBackgroundColor('#ffe066');
+      this.dashPill.setText('DASH ON').setColor('#241b4d').setBackgroundColor('#ffe066');
     } else {
-      this.dashPill.setText('BOOGIE ○').setColor('#adb5bd').setBackgroundColor('#343a40');
-    }
-  }
-
-  override update(): void {
-    if (this.scanlineOverlay) {
-      this.scanlineOverlay.setVisible(assist.scanlines);
+      this.dashPill.setText('DASH ..').setColor('#adb5bd').setBackgroundColor('#343a40');
     }
   }
 
@@ -289,47 +288,49 @@ export class HudScene extends Phaser.Scene {
     }
     this.keysPill.setVisible(true);
     if (letters && letters.length > 0) {
-      const display = letters
-        .map((ch, i) => (mask?.[i] ? ch : '·'))
-        .join(' ');
-      this.keysPill.setText(`[ ${display} ]`);
+      const display = letters.map((ch, i) => (mask?.[i] ? ch : '_')).join(' ');
+      this.keysPill.setText(`CIPHER [ ${display} ]`);
     } else {
-      this.keysPill.setText(`KEY ${collected}/${required}`);
+      this.keysPill.setText(`KEYS ${collected}/${required}`);
     }
     if (collected >= required) {
-      this.keysPill.setColor('#064e3b').setBackgroundColor('#34d399');
+      this.keysPill.setColor('#064e3b').setBackgroundColor('#63e6be');
     } else {
-      this.keysPill.setColor('#fef08a').setBackgroundColor('#312e81cc');
+      this.keysPill.setColor('#ffe066').setBackgroundColor('#241b4de8');
     }
   }
 
   private updateAiStatus(status: AiStatus): void {
     switch (status) {
       case 'live':
-        this.aiPill.setText('AI: LIVE [H]').setColor('#052e16').setBackgroundColor('#4ade80');
+        this.aiPill.setText('AI:LIVE [H]').setColor('#052e16').setBackgroundColor('#63e6be');
         break;
       case 'thinking':
-        this.aiPill.setText('AI: SYNC...').setColor('#451a03').setBackgroundColor('#fde047');
+        this.aiPill.setText('AI:SYNC...').setColor('#451a03').setBackgroundColor('#ffe066');
         break;
       case 'offline':
-        this.aiPill.setText('AI: FALLBACK [H]').setColor('#fef3c7').setBackgroundColor('#92400e');
+        this.aiPill.setText('AI:LOCAL [H]').setColor('#fff9db').setBackgroundColor('#b45309');
         break;
       default:
-        this.aiPill.setText('AI: READY [H]').setColor('#bae6fd').setBackgroundColor('#0f2744cc');
+        this.aiPill.setText('AI:READY [H]').setColor('#99e9f2').setBackgroundColor('#3b287add');
     }
   }
 
   private showToast(text: string): void {
     this.tweens.killTweensOf(this.toast);
-    this.toast.setText(text).setAlpha(0);
+    // Strip any stray non-ASCII symbols so Silkscreen renders every glyph crisply
+    const clean = text.replace(/[★♪♫]/g, '*');
+    this.toast.setText(clean).setAlpha(0);
 
     this.tweens.add({
       targets: this.toast,
       alpha: 1,
       duration: 180,
       onComplete: () => {
-        this.time.delayedCall(4500, () => {
-          this.tweens.add({ targets: this.toast, alpha: 0, duration: 380 });
+        this.time.delayedCall(4400, () => {
+          if (this.toast.active) {
+            this.tweens.add({ targets: this.toast, alpha: 0, duration: 380 });
+          }
         });
       },
     });

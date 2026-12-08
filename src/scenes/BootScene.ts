@@ -8,6 +8,7 @@ import { TEX, createGameTextures } from '@/core/textures';
 import { PLAYER_SPEC } from '@/content/player';
 import { audio } from '@/systems/AudioManager';
 import { save } from '@/systems/SaveManager';
+import { FloatingDecorTiles, MENU_FLOATING_TILE_SLOTS } from '@/ui/FloatingDecorTiles';
 
 export class BootScene extends Phaser.Scene {
   constructor() {
@@ -32,7 +33,23 @@ export class PreloadScene extends Phaser.Scene {
 
   create(): void {
     registerAnimations(this, PLAYER_SPEC);
-    this.scene.start(SCENES.TITLE);
+
+    // Wait briefly (max 120ms) for bundled Silkscreen pixel font so Title renders pixel-crisp immediately
+    const go = () => {
+      if (this.scene.isActive()) this.scene.start(SCENES.TITLE);
+    };
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      let launched = false;
+      const launchOnce = () => {
+        if (launched) return;
+        launched = true;
+        go();
+      };
+      void document.fonts.ready.then(launchOnce);
+      this.time.delayedCall(120, launchOnce);
+    } else {
+      go();
+    }
   }
 }
 
@@ -48,19 +65,21 @@ export class TitleScene extends Phaser.Scene {
     const theme = resolveTheme('meadow');
     createBackground(this, theme, GAME.WIDTH);
 
+    // Cursor-reactive floating pixel tiles framing the Title screen!
+    new FloatingDecorTiles(this, MENU_FLOATING_TILE_SLOTS);
+
     const centerX = GAME.WIDTH / 2;
 
-    // Cheerful Sticker Card Backdrop behind Title Stage
     const stageCard = this.add
-      .rectangle(centerX, 255, 680, 340, 0x241b4d, 0.22)
+      .rectangle(centerX, 256, 650, 344, 0x241b4d, 0.28)
       .setOrigin(0.5);
-    stageCard.setStrokeStyle(3, 0xffffff, 0.55);
+    stageCard.setStrokeStyle(3, 0xffffff, 0.65);
 
-    // Animated Side-A (♪) & Side-B (♫) musical blocks + spinning Gold Vinyls framing Pip!
-    const leftBlock = this.add.image(centerX - 148, 296, TEX.tilePhaseA).setScale(1.45);
-    const rightBlock = this.add.image(centerX + 148, 296, TEX.tilePhaseBGhost).setScale(1.45);
-    const leftVinyl = this.add.image(centerX - 235, 276, TEX.shard).setScale(1.3);
-    const rightVinyl = this.add.image(centerX + 235, 276, TEX.shard).setScale(1.3);
+    // Animated Side-A & Side-B musical blocks + spinning Gold Vinyls framing Pip
+    const leftBlock = this.add.image(centerX - 144, 296, TEX.tilePhaseA).setScale(1.45);
+    const rightBlock = this.add.image(centerX + 144, 296, TEX.tilePhaseBGhost).setScale(1.45);
+    const leftVinyl = this.add.image(centerX - 228, 276, TEX.shard).setScale(1.3);
+    const rightVinyl = this.add.image(centerX + 228, 276, TEX.shard).setScale(1.3);
 
     this.tweens.add({
       targets: [leftVinyl, rightVinyl],
@@ -80,29 +99,28 @@ export class TitleScene extends Phaser.Scene {
       },
     });
 
-    // Candy Drop-Shadow + Bouncy Sticker-Rimmed DECODIFY Title!
+    // Pixel Candy Drop-Shadow + Bouncy Sticker-Rimmed DECODIFY Title!
     const shadowTitle = this.add
-      .text(centerX, 136, 'DECODIFY', {
+      .text(centerX, 134, 'DECODIFY', {
         fontFamily: GAME.FONT,
-        fontSize: '78px',
+        fontSize: '60px',
         fontStyle: 'bold',
         color: '#ff4d6d',
         stroke: '#241b4d',
-        strokeThickness: 14,
+        strokeThickness: 12,
       })
       .setOrigin(0.5);
 
     const mainTitle = this.add
-      .text(centerX, 128, 'DECODIFY', {
+      .text(centerX, 126, 'DECODIFY', {
         fontFamily: GAME.FONT,
-        fontSize: '78px',
+        fontSize: '60px',
         fontStyle: 'bold',
         color: '#fff9db',
         stroke: '#241b4d',
-        strokeThickness: 12,
+        strokeThickness: 10,
       })
-      .setOrigin(0.5)
-      .setShadow(0, 5, '#ff6b9d88', 10);
+      .setOrigin(0.5);
 
     this.tweens.add({
       targets: [mainTitle, shadowTitle],
@@ -115,17 +133,17 @@ export class TitleScene extends Phaser.Scene {
     });
 
     this.add
-      .text(centerX, 198, '♪  CASSETTE-CAT BEAT PLATFORMER  ·  AI DJ + MIXTAPE FORGE  ♫', {
+      .text(centerX, 198, '* CASSETTE-CAT PLATFORMER · AI DJ + MIXTAPE FORGE *', {
         fontFamily: GAME.FONT,
-        fontSize: '15px',
+        fontSize: '12px',
         fontStyle: 'bold',
         color: '#241b4d',
         backgroundColor: '#ffe066',
-        padding: { x: 14, y: 5 },
+        padding: { x: 12, y: 5 },
       })
       .setOrigin(0.5);
 
-    // Pip the Cassette-Cat dancing center stage!
+    // Pip the Cassette-Cat dancing center stage
     const hero = this.add.sprite(centerX, 292, PLAYER_SPEC.texture, 0).setScale(3.2);
     hero.play('player-run');
     this.tweens.add({
@@ -139,9 +157,9 @@ export class TitleScene extends Phaser.Scene {
     });
 
     const playPrompt = this.add
-      .text(centerX, 386, '★  Press ENTER or Click to Jam!  ★', {
+      .text(centerX, 386, '> PRESS ENTER OR CLICK TO JAM! <', {
         fontFamily: GAME.FONT,
-        fontSize: '24px',
+        fontSize: '18px',
         fontStyle: 'bold',
         color: '#fff9db',
         stroke: '#241b4d',
@@ -151,7 +169,7 @@ export class TitleScene extends Phaser.Scene {
 
     this.tweens.add({
       targets: playPrompt,
-      scale: 1.06,
+      scale: 1.05,
       duration: 560,
       yoyo: true,
       repeat: -1,
@@ -162,13 +180,13 @@ export class TitleScene extends Phaser.Scene {
       .text(
         centerX,
         444,
-        'A/D move  ·  SPACE jump  ·  SHIFT/E flip tape (♪/♫)  ·  X boogie dash  ·  H dj hint  ·  M mute',
+        'A/D MOVE · SPACE JUMP · SHIFT FLIP TAPE · X DASH · CLICK AIR: FLOAT TILE',
         {
           fontFamily: GAME.MONO,
-          fontSize: '12px',
+          fontSize: '10px',
           color: '#fff9db',
-          backgroundColor: '#241b4dcc',
-          padding: { x: 12, y: 5 },
+          backgroundColor: '#241b4ddd',
+          padding: { x: 10, y: 5 },
         },
       )
       .setOrigin(0.5);
@@ -176,19 +194,20 @@ export class TitleScene extends Phaser.Scene {
     this.footer = this.add
       .text(
         centerX,
-        GAME.HEIGHT - 24,
-        'Decodify Toybox Symphony  ·  6 Stages + AI Mixtape Forge  ·  R twice resets save',
+        GAME.HEIGHT - 22,
+        'HOVER TILES WITH CURSOR! · 6 TRACKS + AI FORGE · R TWICE RESETS SAVE',
         {
           fontFamily: GAME.MONO,
-          fontSize: '12px',
+          fontSize: '10px',
           color: '#241b4d',
         },
       )
       .setOrigin(0.5);
 
+    stageCard.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.play());
+    playPrompt.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.play());
     this.input.keyboard?.on('keydown-ENTER', () => this.play());
     this.input.keyboard?.on('keydown-SPACE', () => this.play());
-    this.input.once('pointerdown', () => this.play());
     this.input.keyboard?.on('keydown-R', () => this.resetProgress());
   }
 
@@ -200,13 +219,12 @@ export class TitleScene extends Phaser.Scene {
   private resetProgress(): void {
     if (!this.resetArmed) {
       this.resetArmed = true;
-      this.footer
-        .setText('Press R again to erase saved progress')
-        .setColor('#c92a2a');
+      this.footer.setText('PRESS R AGAIN TO ERASE SAVED PROGRESS').setColor('#c92a2a');
       this.time.delayedCall(2500, () => {
+        if (!this.footer.active) return;
         this.resetArmed = false;
         this.footer
-          .setText('Decodify Toybox Symphony  ·  6 Stages + AI Mixtape Forge  ·  R twice resets save')
+          .setText('HOVER TILES WITH CURSOR! · 6 TRACKS + AI FORGE · R TWICE RESETS SAVE')
           .setColor('#241b4d');
       });
       return;
@@ -214,6 +232,6 @@ export class TitleScene extends Phaser.Scene {
 
     save.reset();
     this.resetArmed = false;
-    this.footer.setText('Saved progress erased! Fresh tape ready ♪').setColor('#087f5b');
+    this.footer.setText('SAVED PROGRESS ERASED! FRESH TAPE READY!').setColor('#087f5b');
   }
 }

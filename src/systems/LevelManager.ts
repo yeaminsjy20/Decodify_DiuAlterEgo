@@ -9,6 +9,7 @@ import { PulseLaser } from '@/entities/PulseLaser';
 import { Spring } from '@/entities/Spring';
 import { Spikes } from '@/entities/Spikes';
 import { tileCenter } from '@/utils/math';
+import { computeTileHoverLift, computeTileHoverScale } from '@/utils/cursorTile';
 import { isPhaseTileSolid } from '@/utils/phase';
 import type { GameScene } from '@/scenes/GameScene';
 import type { Goal } from '@/entities/Goal';
@@ -43,6 +44,11 @@ export class LevelManager {
   private activePhase: SignalPhase = 'cyan';
   private phaseAImages: Phaser.GameObjects.Image[] = [];
   private phaseBImages: Phaser.GameObjects.Image[] = [];
+  private hoverableTiles: Array<{
+    img: Phaser.GameObjects.Image;
+    baseX: number;
+    baseY: number;
+  }> = [];
   private spawned: Phaser.GameObjects.GameObject[] = [];
 
   constructor(
@@ -80,6 +86,43 @@ export class LevelManager {
     const col = Math.floor(px / this.tileSize);
     const row = Math.floor(py / this.tileSize);
     return isPhaseTileSolid(this.kindAt(col, row), this.activePhase);
+  }
+
+  /** Is there any terrain tile defined at `(col, row)`? */
+  hasTileAt(col: number, row: number): boolean {
+    return this.kindAt(col, row) !== null;
+  }
+
+  /**
+   * Smoothly float & pop nearby tile sprites when the player moves their cursor
+   * over them! Visual-only offset so static physics bodies stay 100% stable.
+   */
+  updateCursorHover(cursorWorldX: number, cursorWorldY: number, active: boolean, deltaMs: number): void {
+    const blend = Math.min(1, deltaMs * 0.022);
+    for (const entry of this.hoverableTiles) {
+      if (!entry.img.active) continue;
+      const targetLift = active
+        ? computeTileHoverLift(entry.baseX, entry.baseY, cursorWorldX, cursorWorldY, 140, 16)
+        : 0;
+      const targetScale = active
+        ? computeTileHoverScale(entry.baseX, entry.baseY, cursorWorldX, cursorWorldY, 140, 0.2)
+        : 1;
+
+      const desiredY = entry.baseY + targetLift;
+      entry.img.y += (desiredY - entry.img.y) * blend;
+      const nextScale = entry.img.scaleX + (targetScale - entry.img.scaleX) * blend;
+      entry.img.setScale(nextScale);
+
+      const liftRatio = Math.min(1, Math.abs(entry.img.y - entry.baseY) / 14);
+      const targetAngle = liftRatio > 0.12 ? Math.sin(entry.baseX * 0.07) * 7 * liftRatio : 0;
+      entry.img.angle += (targetAngle - entry.img.angle) * blend;
+
+      if (liftRatio > 0.22) {
+        entry.img.setTint(0xfff3bf);
+      } else {
+        entry.img.clearTint();
+      }
+    }
   }
 
   /** Switch active signal phase, toggling phase tile collisions and textures. */
@@ -131,24 +174,29 @@ export class LevelManager {
         switch (kind) {
           case 'solid': {
             const exposedTop = this.kindAt(x, y - 1) !== 'solid';
-            this.scene.add
+            const img = this.scene.add
               .image(px, py, exposedTop ? topTex : fillTex)
               .setDepth(DEPTH.tiles);
+            this.hoverableTiles.push({ img, baseX: px, baseY: py });
             break;
           }
-          case 'oneway':
-            this.scene.add.image(px, py, onewayTex).setDepth(DEPTH.oneway);
+          case 'oneway': {
+            const img = this.scene.add.image(px, py, onewayTex).setDepth(DEPTH.oneway);
+            this.hoverableTiles.push({ img, baseX: px, baseY: py });
             break;
+          }
           case 'phaseA': {
             this.hasPhaseTiles = true;
             const img = this.scene.add.image(px, py, TEX.tilePhaseA).setDepth(DEPTH.tiles + 1);
             this.phaseAImages.push(img);
+            this.hoverableTiles.push({ img, baseX: px, baseY: py });
             break;
           }
           case 'phaseB': {
             this.hasPhaseTiles = true;
             const img = this.scene.add.image(px, py, TEX.tilePhaseBGhost).setDepth(DEPTH.tiles + 1);
             this.phaseBImages.push(img);
+            this.hoverableTiles.push({ img, baseX: px, baseY: py });
             break;
           }
           case 'spike':

@@ -42,6 +42,8 @@ All mechanics and entities are original builds (not copied from `docs/CHALLENGES
 - **Telegraphed Pulse Lasers (`hazard.laser`):** Cycle `IDLE → TELEGRAPH → ACTIVE` and optionally lock to `cyan` or `amber` phase so players can phase-shift safely through them.
 - **Echo Glitch (`enemy.echo`):** A corrupted neon-magenta clone that records your exact trajectory via `EchoTrailBuffer` and replays your movements 2.7 seconds behind you in the finale — standing still or backtracking lets your past catch up! (Pauseable in Assist Mode.)
 - **Cipher Letters (`D-E-C-O-D-E` / `K-E-Y`) & Locked Firewall Gates (`cipher.key`, `cipher.gate`):** Glowing holographic letter fragments that light up live HUD slots (`[ D E C O D E ]`) and persist across Checkpoint syncs before shattering the wall-sealed Vault Gate.
+- **Cursor-Reactive Floating Tiles & Click-to-Conjure Melody Pads:** Sweeping your mouse cursor across menus or gameplay stages levitates nearby tiles upward in a magnetic musical ripple! In gameplay, hovering empty air previews a twinkling pixel Holo-Tile and **Left-Clicking** conjures a temporary 4-second **Floating Melody Cushion** (`cursorTile.ts`) you can jump onto.
+- **Authentic Offline Pixel Typography:** Bundled open-licensed **`Silkscreen`** pixel font (`public/fonts/`, SIL OFL 1.1) paired with custom pixel-art HUD hearts and nearest-neighbor rendering so every menu, speech bubble, popup, and medal renders razor-sharp 100% offline.
 - **Sticker-Pop Cassette Carnival Visuals & Toybox Symphony Audio:** Custom **Pip the Cassette-Cat** hero (cat-ear headphones, rosy cheeks, ribbon tail, 360° mid-air somersault flips), musical **`♪` Side-A / `♫` Side-B** sticker blocks, **DJ Boombox** NPCs, **Fuzz-Bop** & **Vinyl-Bee** critters, **Gold Vinyl** bonus discs, carnival pennant & spinning vinyl-sun parallax backgrounds, **pentatonic marimba coin melody combos**, floating musical popups, and stage-clear **confetti cannons**!
 - **Checkpoints (`checkpoint`):** Mid-level sync beacons that lock in your respawn point *and* collected Cipher Letters across deaths (cleared by full restart `R`).
 - **Sentinel Drones (`enemy.drone`):** Hovering sine-wave patrol enemies worth `200 pts` that recharge Signal Dash on stomp.
@@ -56,8 +58,9 @@ All mechanics and entities are original builds (not copied from `docs/CHALLENGES
 | :--- | :--- |
 | Move | `A` / `D` or `←` / `→` |
 | Jump | `Space`, `W`, `Z`, or `↑` |
-| **Phase-Decode Shift (Cyan ↔ Amber)** | `Shift` or `E` |
-| **Signal Dash** | `X`, `K`, or `J` |
+| **Phase-Decode Shift (Side A ↔ Side B)** | `Shift` or `E` |
+| **Signal / Boogie Dash** | `X`, `K`, or `J` |
+| **Cursor Floating Tiles & Conjure Melody Pad** | Move Mouse Cursor to float tiles · `Left-Click` empty air to spawn a 4s Floating Pad |
 | **AI Glitch Oracle Adaptive Hint** | `H` |
 | **Toggle Procedural Synth Audio** | `M` |
 | **AI Cipher Forge (on Level Select)** | `G` (`Tab` cycles preset: Phase / Dash / Vault) |
@@ -101,7 +104,7 @@ Verifies:
 - Zero hardcoded API keys in `src/`
 - All 6 campaign levels pass `npm run validate` with **0 errors, 0 warnings**
 - Strict TypeScript check (`tsc --noEmit`)
-- **9 Vitest unit test suites (41 tests)** covering math, entity registry, level validation, save manager + medals, phase shift logic, Echo Glitch ring-buffer replay, telemetry/offline oracle, AI Cipher Forge sanitizer & procedural generator, and full campaign validation
+- **10 Vitest unit test suites (43 tests)** covering math, entity registry, level validation, save manager + medals, phase shift logic, cursor-reactive floating tile math & placement safety, Echo Glitch ring-buffer replay, telemetry/offline oracle, AI Cipher Forge sanitizer & procedural generator, and full campaign validation
 - Production bundle (`npm run build` → `dist/`)
 
 ---
@@ -109,5 +112,6 @@ Verifies:
 ## Assets & Credits
 
 - **Visuals:** 100% original procedural HTML5 Canvas sprites & Phaser Graphics parallax backgrounds generated at runtime in `src/core/textures.ts` and `src/core/background.ts` (zero external licensed art dependencies).
+- **Typography:** **Silkscreen** pixel typeface by Jason Kottke (`public/fonts/Silkscreen-Regular.ttf`, `Silkscreen-Bold.ttf`), licensed under the **SIL Open Font License 1.1** (`public/fonts/OFL.txt`) — bundled locally for 100% offline play.
 - **Audio:** 100% original procedural Web Audio API synthesizer (`src/systems/AudioManager.ts`) requiring zero external audio files.
 - **Starter Base:** Built on the official `Forkship/Decodify_Starter` (Phaser 3.90 + Vite 8 + TypeScript 5.9).
