@@ -33,8 +33,8 @@ export class EchoGlitch extends Phaser.Physics.Arcade.Sprite {
     scene.add.existing(this);
     scene.physics.add.existing(this);
     this.setDepth(DEPTH.enemies + 2);
-    this.setTint(0xf43f5e);
-    this.setAlpha(0.3);
+    this.setTint(0xcc5de8);
+    this.setAlpha(0.32);
 
     scene.groups.echoes.add(this);
     this.body.setAllowGravity(false);
@@ -44,13 +44,13 @@ export class EchoGlitch extends Phaser.Physics.Arcade.Sprite {
     this.body.enable = false;
 
     this.tag = scene.add
-      .text(x, y - 22, 'ECHO CHARGING...', {
+      .text(x, y - 22, '◄◄ REWIND...', {
         fontFamily: GAME.MONO,
         fontSize: '10px',
         fontStyle: 'bold',
-        color: '#fda4af',
-        backgroundColor: '#2a081acc',
-        padding: { x: 4, y: 2 },
+        color: '#f3d9fa',
+        backgroundColor: '#3b1847dd',
+        padding: { x: 5, y: 2 },
       })
       .setOrigin(0.5)
       .setDepth(DEPTH.enemies + 3);
@@ -67,7 +67,7 @@ export class EchoGlitch extends Phaser.Physics.Arcade.Sprite {
       this.activeChase = false;
       this.body.enable = false;
       this.setAlpha(0.18);
-      this.tag.setText('ECHO PAUSED (ASSIST)').setPosition(this.x, this.y - 22);
+      this.tag.setText('◄◄ PAUSED').setPosition(this.x, this.y - 22);
       return;
     }
 
@@ -86,7 +86,7 @@ export class EchoGlitch extends Phaser.Physics.Arcade.Sprite {
     if (!past) {
       const remain = Math.max(0.1, (this.delayMs - this.elapsedMs) / 1000).toFixed(1);
       this.setAlpha(0.22 + 0.14 * Math.sin(this.elapsedMs / 90));
-      this.tag.setText(`ECHO IN ${remain}s`).setPosition(this.x, this.y - 22);
+      this.tag.setText(`◄◄ ${remain}s`).setPosition(this.x, this.y - 22);
       this.body.enable = false;
       return;
     }
@@ -102,7 +102,7 @@ export class EchoGlitch extends Phaser.Physics.Arcade.Sprite {
     this.setFlipX(past.flipX);
     this.setFrame(past.frame);
     this.setAlpha(0.82 + 0.14 * Math.sin(this.elapsedMs / 65));
-    this.tag.setText('ECHO').setColor('#ff4d8d').setPosition(this.x, this.y - 22);
+    this.tag.setText('◄◄ REWIND').setColor('#ffdeeb').setPosition(this.x, this.y - 22);
 
     this.ghostTimer -= deltaMs;
     if (this.ghostTimer <= 0) {

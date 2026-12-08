@@ -2,15 +2,10 @@ import Phaser from 'phaser';
 import { seededRandom } from '@/utils/math';
 
 /**
- * All art in the starter is **generated at runtime** with the canvas API.
+ * Personalized "Cassette-Cat & Sticker-Pop Toybox Symphony" procedural art!
  *
- * That is a deliberate choice:
- *  - no external asset downloads, no licensing questions
- *  - every pixel is replaceable — see docs/ASSETS.md
- *  - participants can read exactly how a sprite is made
- *
- * To use your own art, drop a PNG in `public/assets/` and either load it in
- * PreloadScene or replace a generator here.
+ * Every sprite is drawn via HTML5 Canvas with crisp sticker rims, expressive eyes,
+ * musical emblems, and joyful toy-like tactile detail — zero external dependencies.
  */
 
 export const TEX = {
@@ -31,6 +26,8 @@ export const TEX = {
   spike: 'spike',
   platform: 'platform',
   particle: 'particle',
+  starParticle: 'star-particle',
+  confetti: 'confetti-particle',
   tileGrass: 'tile-grass',
   tileDirt: 'tile-dirt',
   tileOneway: 'tile-oneway',
@@ -44,7 +41,6 @@ export const TEX = {
   scanlines: 'crt-scanlines',
 } as const;
 
-/** The hero sheet is 8 frames of 32×32, laid out left to right. */
 export const HERO_FRAME_SIZE = 32;
 export const HERO_FRAME_COUNT = 8;
 
@@ -83,27 +79,44 @@ function circle(ctx: Ctx, x: number, y: number, r: number): void {
   ctx.closePath();
 }
 
-/* ------------------------------------------------------------------ tiles */
+function starPath(ctx: Ctx, cx: number, cy: number, spikes: number, outerR: number, innerR: number): void {
+  let rot = (Math.PI / 2) * 3;
+  const step = Math.PI / spikes;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - outerR);
+  for (let i = 0; i < spikes; i++) {
+    ctx.lineTo(cx + Math.cos(rot) * outerR, cy + Math.sin(rot) * outerR);
+    rot += step;
+    ctx.lineTo(cx + Math.cos(rot) * innerR, cy + Math.sin(rot) * innerR);
+    rot += step;
+  }
+  ctx.closePath();
+}
+
+/* ----------------------------------------------------- World 1: Sticker Meadow */
 
 function drawDirt(ctx: Ctx): void {
-  ctx.fillStyle = '#7a5230';
+  ctx.fillStyle = '#a86b43';
   ctx.fillRect(0, 0, 32, 32);
 
-  // subtle banding so large ground masses do not look flat
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.10)';
-  ctx.fillRect(0, 22, 32, 10);
+  // Playful warm biscuit polka-pebbles
+  ctx.fillStyle = '#c48356';
+  rounded(ctx, 3, 3, 26, 26, 5);
+  ctx.fill();
 
-  const rand = seededRandom(7);
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.16)';
-  for (let i = 0; i < 9; i++) {
-    ctx.fillRect(Math.floor(rand() * 28), 10 + Math.floor(rand() * 20), 3, 2);
+  const rand = seededRandom(12);
+  ctx.fillStyle = '#8f5530';
+  for (let i = 0; i < 6; i++) {
+    circle(ctx, 5 + rand() * 22, 12 + rand() * 15, 2.2);
+    ctx.fill();
   }
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
-  for (let i = 0; i < 5; i++) {
-    ctx.fillRect(Math.floor(rand() * 28), 4 + Math.floor(rand() * 16), 2, 2);
+  ctx.fillStyle = '#e6aa7e';
+  for (let i = 0; i < 4; i++) {
+    circle(ctx, 6 + rand() * 20, 6 + rand() * 14, 1.5);
+    ctx.fill();
   }
 
-  ctx.strokeStyle = 'rgba(0, 0, 0, 0.25)';
+  ctx.strokeStyle = 'rgba(71, 38, 16, 0.35)';
   ctx.lineWidth = 1;
   ctx.strokeRect(0.5, 0.5, 31, 31);
 }
@@ -111,212 +124,595 @@ function drawDirt(ctx: Ctx): void {
 function drawGrassTop(ctx: Ctx): void {
   drawDirt(ctx);
 
-  ctx.fillStyle = '#4fae56';
-  ctx.fillRect(0, 0, 32, 9);
-  ctx.fillStyle = '#6fd272';
-  ctx.fillRect(0, 0, 32, 4);
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.12)';
-  ctx.fillRect(0, 9, 32, 2);
-
-  // little blades poking down into the dirt
-  ctx.fillStyle = '#4fae56';
+  // Scalloped cheerful sticker-book grass frosting!
+  ctx.fillStyle = '#2b9e44';
+  ctx.fillRect(0, 0, 32, 11);
   for (let i = 0; i < 4; i++) {
-    const x = 3 + i * 8;
-    ctx.fillRect(x, 9, 3, 3);
-    ctx.fillRect(x + 1, 12, 1, 2);
+    circle(ctx, 4 + i * 8, 11, 4);
+    ctx.fill();
   }
+
+  ctx.fillStyle = '#51cf66';
+  ctx.fillRect(0, 0, 32, 8);
+  for (let i = 0; i < 4; i++) {
+    circle(ctx, 4 + i * 8, 8, 3.6);
+    ctx.fill();
+  }
+
+  // Glossy candy highlight + tiny daisy dots
+  ctx.fillStyle = '#b2f2bb';
+  ctx.fillRect(2, 1.5, 11, 2.2);
+  ctx.fillRect(18, 1.5, 9, 2.2);
+
+  ctx.fillStyle = '#fff9db';
+  circle(ctx, 9, 6, 1.3);
+  ctx.fill();
+  circle(ctx, 25, 5.5, 1.3);
+  ctx.fill();
 }
 
 function drawOneway(ctx: Ctx): void {
   ctx.clearRect(0, 0, 32, 32);
-  ctx.fillStyle = '#c98a4b';
-  ctx.fillRect(0, 6, 32, 8);
-  ctx.fillStyle = '#e8ab63';
-  ctx.fillRect(0, 6, 32, 3);
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
-  ctx.fillRect(0, 12, 32, 2);
-  // a hint of support so the platform reads as solid
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
-  ctx.fillRect(6, 14, 3, 4);
-  ctx.fillRect(23, 14, 3, 4);
+  // Candy-wafer xylophone plank
+  ctx.fillStyle = '#f08c00';
+  rounded(ctx, 0, 5, 32, 10, 4);
+  ctx.fill();
+  ctx.fillStyle = '#ffd43b';
+  rounded(ctx, 1, 5, 30, 6, 3);
+  ctx.fill();
+  ctx.fillStyle = '#fff9db';
+  ctx.fillRect(4, 6, 24, 2);
+  // Cute xylophone screw pins
+  ctx.fillStyle = '#d9480f';
+  circle(ctx, 6, 10, 1.8);
+  ctx.fill();
+  circle(ctx, 26, 10, 1.8);
+  ctx.fill();
 }
+
+/* ----------------------------------------------- World 2: Toy-Synth Studio */
+
+function drawCyberFill(ctx: Ctx): void {
+  // Toy-synth cassette casing tile
+  ctx.fillStyle = '#241b4d';
+  ctx.fillRect(0, 0, 32, 32);
+
+  ctx.fillStyle = '#33276b';
+  rounded(ctx, 2, 2, 28, 28, 5);
+  ctx.fill();
+
+  // Cute cassette reel spokes / soundwave dots
+  ctx.strokeStyle = 'rgba(153, 233, 242, 0.25)';
+  ctx.lineWidth = 1.4;
+  circle(ctx, 16, 16, 7);
+  ctx.stroke();
+
+  ctx.fillStyle = 'rgba(255, 212, 59, 0.45)';
+  circle(ctx, 6, 6, 1.5);
+  ctx.fill();
+  circle(ctx, 26, 6, 1.5);
+  ctx.fill();
+  circle(ctx, 6, 26, 1.5);
+  ctx.fill();
+  circle(ctx, 26, 26, 1.5);
+  ctx.fill();
+
+  ctx.strokeStyle = 'rgba(18, 12, 41, 0.65)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(0.5, 0.5, 31, 31);
+}
+
+function drawCyberTop(ctx: Ctx): void {
+  drawCyberFill(ctx);
+
+  // Glossy synthesizer piano-key / candy-mint deck top!
+  ctx.fillStyle = '#ff6b9d';
+  ctx.fillRect(0, 6, 32, 4);
+
+  ctx.fillStyle = '#38d9a9';
+  ctx.fillRect(0, 0, 32, 7);
+
+  ctx.fillStyle = '#c3fae8';
+  ctx.fillRect(2, 1, 12, 2.5);
+  ctx.fillRect(18, 1, 10, 2.5);
+}
+
+function drawCyberOneway(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 32, 32);
+  // Colorful marimba tone-bar platform!
+  ctx.fillStyle = '#ae3ec9';
+  rounded(ctx, 0, 5, 32, 10, 4);
+  ctx.fill();
+  ctx.fillStyle = '#f783ac';
+  rounded(ctx, 1, 5, 30, 6, 3);
+  ctx.fill();
+  ctx.fillStyle = '#fff0f6';
+  ctx.fillRect(4, 6, 24, 2);
+  ctx.fillStyle = '#ffe066';
+  circle(ctx, 6, 10, 1.8);
+  ctx.fill();
+  circle(ctx, 26, 10, 1.8);
+  ctx.fill();
+}
+
+function drawScanlines(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 4, 4);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+  ctx.fillRect(0, 0, 4, 1);
+}
+
+/* ------------------------------------------- Cassette Side A / Side B Blocks */
+
+function drawPhaseSolid(
+  ctx: Ctx,
+  primary: string,
+  hi: string,
+  dark: string,
+  doubleNote: boolean,
+): void {
+  ctx.clearRect(0, 0, 32, 32);
+  // White sticker border so phase blocks pop joyfully!
+  ctx.fillStyle = '#ffffff';
+  rounded(ctx, 0.5, 0.5, 31, 31, 7);
+  ctx.fill();
+
+  ctx.fillStyle = dark;
+  rounded(ctx, 2, 2, 28, 28, 6);
+  ctx.fill();
+
+  ctx.fillStyle = primary;
+  rounded(ctx, 3, 3, 26, 25, 5);
+  ctx.fill();
+
+  // Candy top sheen
+  ctx.fillStyle = hi;
+  rounded(ctx, 5, 4, 22, 5, 2.5);
+  ctx.fill();
+
+  // Musical Note Emblem stamped in center!
+  ctx.fillStyle = '#ffffff';
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2.2;
+  if (!doubleNote) {
+    // Eighth note ♪
+    circle(ctx, 14, 21, 3.2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(16.5, 21);
+    ctx.lineTo(16.5, 11);
+    ctx.lineTo(21, 13);
+    ctx.stroke();
+  } else {
+    // Beamed double note ♫
+    circle(ctx, 11.5, 21, 2.7);
+    ctx.fill();
+    circle(ctx, 19.5, 20, 2.7);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(13.8, 21);
+    ctx.lineTo(13.8, 11.5);
+    ctx.lineTo(21.8, 10.5);
+    ctx.lineTo(21.8, 20);
+    ctx.stroke();
+  }
+}
+
+function drawPhaseGhost(ctx: Ctx, stroke: string): void {
+  ctx.clearRect(0, 0, 32, 32);
+  ctx.fillStyle = stroke;
+  ctx.globalAlpha = 0.14;
+  rounded(ctx, 2, 2, 28, 28, 6);
+  ctx.fill();
+
+  ctx.globalAlpha = 0.85;
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = 2.2;
+  ctx.setLineDash([5, 4]);
+  rounded(ctx, 2.5, 2.5, 27, 27, 6);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Tiny twinkling star in center of sticker cutout
+  ctx.globalAlpha = 0.65;
+  ctx.fillStyle = stroke;
+  starPath(ctx, 16, 16, 4, 4.5, 2);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+}
+
+/* ------------------------------------------- Hazards, Pads & Moving Platforms */
 
 function drawSpike(ctx: Ctx): void {
   ctx.clearRect(0, 0, 32, 32);
-  ctx.fillStyle = '#3d4450';
-  ctx.fillRect(2, 26, 28, 5);
-  ctx.fillStyle = '#c9d1d9';
-  ctx.strokeStyle = 'rgba(0, 0, 0, 0.35)';
-  ctx.lineWidth = 1;
-  for (let i = 0; i < 4; i++) {
-    const x = 2 + i * 7;
+  // High-contrast hot-coral buzz-thorns with white sticker edge so players spot them instantly
+  ctx.fillStyle = '#3b1847';
+  rounded(ctx, 2, 25, 28, 6, 2);
+  ctx.fill();
+
+  for (let i = 0; i < 3; i++) {
+    const x = 3 + i * 9;
     ctx.beginPath();
     ctx.moveTo(x, 26);
-    ctx.lineTo(x + 3.5, 12);
-    ctx.lineTo(x + 7, 26);
+    ctx.lineTo(x + 4.5, 11);
+    ctx.lineTo(x + 9, 26);
     ctx.closePath();
+    ctx.fillStyle = '#ff4d6d';
     ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.4;
     ctx.stroke();
-  }
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
-  for (let i = 0; i < 4; i++) {
-    const x = 2 + i * 7;
-    ctx.fillRect(x + 3, 16, 1, 8);
+
+    ctx.fillStyle = '#ffb3c1';
+    ctx.fillRect(x + 4, 15, 1.5, 8);
   }
 }
 
 function drawSpring(ctx: Ctx): void {
   ctx.clearRect(0, 0, 32, 32);
-  // base
-  ctx.fillStyle = '#4b5563';
-  ctx.fillRect(3, 27, 26, 5);
-  // coil
-  ctx.strokeStyle = '#f59e0b';
+  // Cheerful Carnival Bongo / Drum Bounce-Pad!
+  ctx.fillStyle = '#3b1847';
+  rounded(ctx, 3, 26, 26, 5, 2);
+  ctx.fill();
+
+  // Golden accordion spring
+  ctx.strokeStyle = '#ffd43b';
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.moveTo(9, 26);
-  ctx.lineTo(23, 23);
-  ctx.lineTo(9, 20);
-  ctx.lineTo(23, 17);
+  ctx.moveTo(8, 25);
+  ctx.lineTo(24, 22);
+  ctx.lineTo(8, 19);
+  ctx.lineTo(24, 16);
   ctx.stroke();
-  // top plate
-  ctx.fillStyle = '#ef476f';
-  rounded(ctx, 4, 11, 24, 7, 3);
+
+  // Bright berry-red drumhead with white zig-zag carnival trim
+  ctx.fillStyle = '#ff4d6d';
+  rounded(ctx, 3, 9, 26, 8, 4);
   ctx.fill();
-  ctx.fillStyle = '#ff7a99';
-  ctx.fillRect(6, 11, 20, 3);
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 1.5;
+  rounded(ctx, 3, 9, 26, 8, 4);
+  ctx.stroke();
+
+  ctx.fillStyle = '#ffe066';
+  starPath(ctx, 16, 13, 5, 3.2, 1.5);
+  ctx.fill();
 }
 
 function drawPlatform(ctx: Ctx): void {
   ctx.clearRect(0, 0, 96, 24);
-  ctx.fillStyle = '#b07a3c';
-  rounded(ctx, 0, 2, 96, 18, 5);
+  // Flying Cassette-Skateboard Moving Platform!
+  ctx.fillStyle = '#ffffff';
+  rounded(ctx, 0, 1, 96, 20, 7);
   ctx.fill();
-  ctx.fillStyle = '#d79a55';
-  ctx.fillRect(2, 3, 92, 5);
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
-  ctx.fillRect(2, 17, 92, 3);
-  ctx.fillStyle = '#5d3d1c';
-  [10, 48, 86].forEach((x) => {
-    circle(ctx, x, 11, 2);
+
+  ctx.fillStyle = '#5f3dc4';
+  rounded(ctx, 2, 3, 92, 16, 6);
+  ctx.fill();
+
+  // Candy stripes on deck
+  ctx.fillStyle = '#38d9a9';
+  rounded(ctx, 4, 4, 88, 5, 2.5);
+  ctx.fill();
+
+  // Three glowing cassette mini-wheels
+  [16, 48, 80].forEach((x) => {
+    ctx.fillStyle = '#ffd43b';
+    circle(ctx, x, 14, 3.5);
+    ctx.fill();
+    ctx.fillStyle = '#3b1847';
+    circle(ctx, x, 14, 1.5);
     ctx.fill();
   });
 }
 
-/* ------------------------------------------------------------------- items */
+/* ------------------------------------------- Collectibles & Stage Props */
 
 function drawCoin(ctx: Ctx): void {
   ctx.clearRect(0, 0, 24, 24);
-  circle(ctx, 12, 12, 10);
-  ctx.fillStyle = '#c98a12';
+  // Chunky Golden Star-Token with white sticker pop!
+  ctx.fillStyle = '#ffffff';
+  circle(ctx, 12, 12, 11);
   ctx.fill();
-  circle(ctx, 12, 12, 8);
-  ctx.fillStyle = '#ffd166';
+
+  ctx.fillStyle = '#f59f00';
+  circle(ctx, 12, 12, 9.5);
   ctx.fill();
-  circle(ctx, 12, 12, 5);
-  ctx.fillStyle = '#f2b632';
+
+  ctx.fillStyle = '#ffe066';
+  circle(ctx, 12, 12, 7.5);
   ctx.fill();
-  ctx.fillStyle = '#fff3c4';
+
+  ctx.fillStyle = '#e67700';
+  starPath(ctx, 12, 12, 5, 5.2, 2.4);
+  ctx.fill();
+
+  ctx.fillStyle = '#fff9db';
+  circle(ctx, 8.5, 8, 1.8);
+  ctx.fill();
+}
+
+function drawShard(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 26, 26);
+  // Collectible Golden-Rainbow Vinyl Record Disc!
+  ctx.fillStyle = '#ffffff';
+  circle(ctx, 13, 13, 12);
+  ctx.fill();
+
+  ctx.fillStyle = '#241b4d';
+  circle(ctx, 13, 13, 10.5);
+  ctx.fill();
+
+  // Iridescent vinyl sheen arcs
+  ctx.strokeStyle = '#38d9a9';
+  ctx.lineWidth = 1.6;
   ctx.beginPath();
-  ctx.arc(9, 8, 3, Math.PI * 0.9, Math.PI * 1.7);
-  ctx.strokeStyle = '#fff3c4';
-  ctx.lineWidth = 2;
+  ctx.arc(13, 13, 8, 0.2, 1.2);
   ctx.stroke();
-  ctx.fillStyle = '#b8790a';
-  ctx.fillRect(11, 7, 2, 10);
+  ctx.beginPath();
+  ctx.arc(13, 13, 8, 3.3, 4.3);
+  ctx.stroke();
+
+  // Hot-pink & gold center record label
+  ctx.fillStyle = '#ff6b9d';
+  circle(ctx, 13, 13, 4.8);
+  ctx.fill();
+  ctx.fillStyle = '#ffe066';
+  circle(ctx, 13, 13, 2);
+  ctx.fill();
+}
+
+function drawRelay(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 28, 28);
+  // Iridescent Encore Star-Bubble!
+  ctx.fillStyle = 'rgba(102, 217, 232, 0.28)';
+  circle(ctx, 14, 14, 12.5);
+  ctx.fill();
+
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2;
+  circle(ctx, 14, 14, 11.5);
+  ctx.stroke();
+
+  ctx.strokeStyle = '#38d9a9';
+  ctx.lineWidth = 1.5;
+  circle(ctx, 14, 14, 9.8);
+  ctx.stroke();
+
+  // Bright 5-point star inside the bubble!
+  ctx.fillStyle = '#ffd43b';
+  starPath(ctx, 14, 14, 5, 7, 3.2);
+  ctx.fill();
+
+  // Bubble shine
+  ctx.fillStyle = '#ffffff';
+  circle(ctx, 9, 8.5, 2.2);
+  ctx.fill();
+}
+
+function drawCheckpoint(ctx: Ctx, active: boolean): void {
+  ctx.clearRect(0, 0, 32, 48);
+  // Cute Retro Stage Microphone / Jukebox Beacon!
+  ctx.fillStyle = '#3b1847';
+  rounded(ctx, 4, 40, 24, 8, 4);
+  ctx.fill();
+  ctx.fillStyle = '#e9ecef';
+  ctx.fillRect(14, 16, 4, 25);
+
+  // Mic / Speaker head
+  ctx.fillStyle = '#ffffff';
+  circle(ctx, 16, 12, 10);
+  ctx.fill();
+  ctx.fillStyle = active ? '#38d9a9' : '#868e96';
+  circle(ctx, 16, 12, 8.2);
+  ctx.fill();
+
+  // Cute star or heart emblem inside
+  ctx.fillStyle = active ? '#fff9db' : '#dee2e6';
+  starPath(ctx, 16, 12, 5, 5, 2.3);
+  ctx.fill();
+}
+
+function drawCipherKey(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 28, 28);
+  // Toy-Block Sticker Badge
+  ctx.fillStyle = '#ffffff';
+  rounded(ctx, 2, 2, 24, 24, 7);
+  ctx.fill();
+  ctx.fillStyle = '#ff922b';
+  rounded(ctx, 4, 4, 20, 20, 5);
+  ctx.fill();
+  ctx.fillStyle = '#ffe066';
+  starPath(ctx, 14, 14, 5, 7, 3.2);
+  ctx.fill();
+}
+
+function drawCipherGate(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 32, 96);
+  // Velvet Stage Curtain / Candy-Striped Ribbon Barrier!
+  ctx.fillStyle = '#ffd43b';
+  rounded(ctx, 3, 0, 26, 11, 4);
+  ctx.fill();
+  rounded(ctx, 3, 85, 26, 11, 4);
+  ctx.fill();
+
+  // Shimmering stage laser-ribbons
+  ctx.fillStyle = 'rgba(255, 77, 109, 0.45)';
+  ctx.fillRect(8, 11, 16, 74);
+  ctx.fillStyle = '#ff6b9d';
+  ctx.fillRect(12, 11, 3, 74);
+  ctx.fillRect(17, 11, 3, 74);
+
+  // Cute Padlock Star Medallion in center
+  ctx.fillStyle = '#ffffff';
+  rounded(ctx, 6, 36, 20, 24, 6);
+  ctx.fill();
+  ctx.fillStyle = '#5f3dc4';
+  rounded(ctx, 8, 38, 16, 20, 5);
+  ctx.fill();
+  ctx.fillStyle = '#ffd43b';
+  starPath(ctx, 16, 48, 5, 5.5, 2.5);
+  ctx.fill();
+}
+
+function drawLaserEmitter(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 32, 32);
+  // Toy Synth Speaker Cannon
+  ctx.fillStyle = '#ffffff';
+  rounded(ctx, 3, 3, 26, 26, 8);
+  ctx.fill();
+  ctx.fillStyle = '#3b1847';
+  rounded(ctx, 5, 5, 22, 22, 6);
+  ctx.fill();
+  ctx.fillStyle = '#ff4d6d';
+  circle(ctx, 16, 16, 6.5);
+  ctx.fill();
+  ctx.fillStyle = '#fff0f6';
+  circle(ctx, 16, 16, 2.8);
+  ctx.fill();
 }
 
 function drawGoal(ctx: Ctx): void {
   ctx.clearRect(0, 0, 32, 96);
-  // pole
-  ctx.fillStyle = '#b9c2cc';
-  ctx.fillRect(13, 6, 6, 90);
-  ctx.fillStyle = '#e8eef4';
-  ctx.fillRect(13, 6, 2, 90);
-  // ball on top
-  circle(ctx, 16, 6, 4);
-  ctx.fillStyle = '#ffd166';
+  // Grand Carnival Finish Flagpole with Star Topper & Checkered Pennant!
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(12, 10, 7, 86);
+  ctx.fillStyle = '#ffd43b';
+  ctx.fillRect(13, 10, 5, 86);
+
+  // Golden star topper
+  ctx.fillStyle = '#ffffff';
+  starPath(ctx, 15.5, 8, 5, 7.5, 3.5);
   ctx.fill();
-  // flag
-  ctx.fillStyle = '#ef476f';
+  ctx.fillStyle = '#ff922b';
+  starPath(ctx, 15.5, 8, 5, 6, 2.8);
+  ctx.fill();
+
+  // Cheerful waving carnival pennant flag
+  ctx.fillStyle = '#ff4d6d';
   ctx.beginPath();
-  ctx.moveTo(19, 10);
-  ctx.lineTo(31, 18);
-  ctx.lineTo(19, 26);
+  ctx.moveTo(19, 13);
+  ctx.lineTo(32, 22);
+  ctx.lineTo(19, 31);
   ctx.closePath();
   ctx.fill();
-  ctx.fillStyle = '#ff8ba5';
+
+  ctx.fillStyle = '#ffe066';
   ctx.beginPath();
-  ctx.moveTo(19, 10);
-  ctx.lineTo(26, 14);
-  ctx.lineTo(19, 18);
+  ctx.moveTo(19, 13);
+  ctx.lineTo(26, 17.5);
+  ctx.lineTo(19, 22);
   ctx.closePath();
   ctx.fill();
 }
 
+/* ------------------------------------------- Characters & Critters */
+
 function drawNpc(ctx: Ctx): void {
   ctx.clearRect(0, 0, 32, 32);
-  // antenna
-  ctx.strokeStyle = '#9fb4cc';
+  // "DJ Boombox" — smiling retro boombox buddy with bouncing antenna & speaker cheeks!
+  ctx.strokeStyle = '#ffd43b';
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(16, 7);
-  ctx.lineTo(16, 3);
+  ctx.moveTo(16, 8);
+  ctx.lineTo(20, 2);
   ctx.stroke();
-  circle(ctx, 16, 3, 2);
-  ctx.fillStyle = '#ffd166';
+  ctx.fillStyle = '#ff6b9d';
+  circle(ctx, 20, 2.5, 2.2);
   ctx.fill();
-  // body
-  ctx.fillStyle = '#5aa9f2';
-  rounded(ctx, 7, 7, 18, 20, 7);
+
+  // Carry handle
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2;
+  rounded(ctx, 9, 5, 14, 5, 2);
+  ctx.stroke();
+
+  // White sticker outline + teal boombox body
+  ctx.fillStyle = '#ffffff';
+  rounded(ctx, 3, 8, 26, 20, 6);
   ctx.fill();
-  ctx.fillStyle = '#8ac6ff';
-  rounded(ctx, 9, 8, 14, 8, 5);
+  ctx.fillStyle = '#22b8cf';
+  rounded(ctx, 4.5, 9.5, 23, 17, 5);
   ctx.fill();
-  // visor
-  ctx.fillStyle = '#122030';
-  rounded(ctx, 9, 14, 14, 7, 3);
+
+  // Cute glowing face screen in center
+  ctx.fillStyle = '#181433';
+  rounded(ctx, 7, 12, 18, 11, 3.5);
   ctx.fill();
-  ctx.fillStyle = '#7ef2d0';
-  circle(ctx, 13, 17, 1.6);
+
+  // Happy ^ ^ eyes + rosy cheeks!
+  ctx.fillStyle = '#63e6be';
+  circle(ctx, 12, 17, 2);
   ctx.fill();
-  circle(ctx, 19, 17, 1.6);
+  circle(ctx, 20, 17, 2);
   ctx.fill();
-  // feet
-  ctx.fillStyle = '#2f5f8f';
-  rounded(ctx, 8, 26, 6, 4, 2);
+  ctx.fillStyle = '#ff8787';
+  circle(ctx, 9.5, 19.5, 1.3);
   ctx.fill();
-  rounded(ctx, 18, 26, 6, 4, 2);
+  circle(ctx, 22.5, 19.5, 1.3);
+  ctx.fill();
+
+  // Little dancing sneakers
+  ctx.fillStyle = '#ff6b9d';
+  rounded(ctx, 7, 27, 6, 4, 2);
+  ctx.fill();
+  rounded(ctx, 19, 27, 6, 4, 2);
   ctx.fill();
 }
 
 function drawWalker(ctx: Ctx): void {
-  // two 32×32 frames side by side
+  // "Fuzz-Bop" — adorable grumpy marshmallow-plum critter with cute horns & rosy cheeks!
   ctx.clearRect(0, 0, 64, 32);
   const frame = (ox: number, squash: number, footShift: number) => {
     const h = 18 + squash;
-    const top = 30 - h;
-    ctx.fillStyle = '#8f5cf7';
+    const top = 29 - h;
+
+    // Tiny golden horns
+    ctx.fillStyle = '#ffd43b';
+    ctx.beginPath();
+    ctx.moveTo(ox + 9, top + 3);
+    ctx.lineTo(ox + 6, top - 3);
+    ctx.lineTo(ox + 13, top + 1);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(ox + 23, top + 3);
+    ctx.lineTo(ox + 26, top - 3);
+    ctx.lineTo(ox + 19, top + 1);
+    ctx.fill();
+
+    // White sticker rim
+    ctx.fillStyle = '#ffffff';
+    rounded(ctx, ox + 5, top - 1, 22, h + 2, 9);
+    ctx.fill();
+
+    // Berry-plum body
+    ctx.fillStyle = '#9c36b5';
     rounded(ctx, ox + 6, top, 20, h, 8);
     ctx.fill();
-    ctx.fillStyle = '#b58bff';
-    rounded(ctx, ox + 8, top + 2, 16, 7, 5);
+    ctx.fillStyle = '#da77f2';
+    rounded(ctx, ox + 8, top + 2, 16, 6, 4);
     ctx.fill();
 
-    // eyes
+    // Big expressive googly eyes
     ctx.fillStyle = '#ffffff';
-    circle(ctx, ox + 12, top + 8, 3);
+    circle(ctx, ox + 12, top + 8.5, 3.4);
     ctx.fill();
-    circle(ctx, ox + 20, top + 8, 3);
+    circle(ctx, ox + 20, top + 8.5, 3.4);
     ctx.fill();
-    ctx.fillStyle = '#241a12';
-    circle(ctx, ox + 12.8, top + 8.4, 1.4);
+    ctx.fillStyle = '#241b4d';
+    circle(ctx, ox + 12.6, top + 9, 1.6);
     ctx.fill();
-    circle(ctx, ox + 20.8, top + 8.4, 1.4);
+    circle(ctx, ox + 20.6, top + 9, 1.6);
     ctx.fill();
 
-    // feet
-    ctx.fillStyle = '#4a2f99';
+    // Rosy cheeks
+    ctx.fillStyle = '#ff8787';
+    circle(ctx, ox + 9, top + 12, 1.4);
+    ctx.fill();
+    circle(ctx, ox + 23, top + 12, 1.4);
+    ctx.fill();
+
+    // Bouncy sneakers
+    ctx.fillStyle = '#ff6b9d';
     rounded(ctx, ox + 7 + footShift, 27, 7, 4, 2);
     ctx.fill();
     rounded(ctx, ox + 18 - footShift, 27, 7, 4, 2);
@@ -326,13 +722,55 @@ function drawWalker(ctx: Ctx): void {
   frame(32, 2, -1);
 }
 
+function drawDrone(ctx: Ctx): void {
+  // "Vinyl-Bee" — cute hovering turntable UFO critter with fluttering candy wings!
+  ctx.clearRect(0, 0, 64, 32);
+  const drawFrame = (ox: number, wingLift: number) => {
+    // Fluttering translucent mint wings
+    ctx.fillStyle = '#99e9f2';
+    rounded(ctx, ox + 1, 8 + wingLift, 10, 6, 3);
+    ctx.fill();
+    rounded(ctx, ox + 21, 8 + wingLift, 10, 6, 3);
+    ctx.fill();
+
+    // White sticker rim + coral-berry UFO saucer body
+    ctx.fillStyle = '#ffffff';
+    rounded(ctx, ox + 5, 7, 22, 17, 8);
+    ctx.fill();
+    ctx.fillStyle = '#ff4d6d';
+    rounded(ctx, ox + 6.5, 8.5, 19, 14, 7);
+    ctx.fill();
+
+    // Cute dark visor with glowing golden eyes
+    ctx.fillStyle = '#241b4d';
+    rounded(ctx, ox + 9, 11, 14, 7, 3.5);
+    ctx.fill();
+    ctx.fillStyle = '#ffe066';
+    circle(ctx, ox + 13, 14.5, 1.8);
+    ctx.fill();
+    circle(ctx, ox + 19, 14.5, 1.8);
+    ctx.fill();
+
+    // Bottom musical note glow
+    ctx.fillStyle = '#ffd43b';
+    circle(ctx, ox + 16, 25, 2.5);
+    ctx.fill();
+  };
+  drawFrame(0, 0);
+  drawFrame(32, -3);
+}
+
 function drawHero(ctx: Ctx): void {
-  const chassis = '#1e293b';
-  const chassisLight = '#334155';
-  const visorBg = '#04121f';
-  const visorGlow = '#22d3ee';
-  const scarf = '#f43f5e';
-  const boot = '#0f172a';
+  // "PIP THE CASSETTE-CAT" — cream-white kitty bot with cat-ear headphones,
+  // big glossy eyes, rosy cheeks, and a fluttering coral-gold cassette ribbon scarf!
+  const bodyCream = '#fff9f2';
+  const bodyShade = '#ffe3e3';
+  const headphoneBand = '#38d9a9';
+  const earPink = '#ff6b9d';
+  const scarf = '#ff4d6d';
+  const scarfTip = '#ffd43b';
+  const shoe = '#5f3dc4';
+  const ink = '#241b4d';
 
   const drawFrame = (index: number) => {
     const ox = index * HERO_FRAME_SIZE;
@@ -371,386 +809,125 @@ function drawHero(ctx: Ctx): void {
       offB = 4;
     }
 
-    // Signal antenna
-    ctx.strokeStyle = '#94a3b8';
+    // Fluttering rainbow ribbon tail behind Pip
+    ctx.fillStyle = scarf;
+    const tailWave = isRun && phase % 2 === 0 ? -1 : 1;
+    rounded(ctx, ox + 3, 17 + bob + tailWave, 7, 3.5, 1.5);
+    ctx.fill();
+    ctx.fillStyle = scarfTip;
+    ctx.fillRect(ox + 2, 18 + bob + tailWave, 3, 2);
+
+    // Bouncy purple sneakers
+    ctx.fillStyle = shoe;
+    rounded(ctx, ox + 16 + offA, footA, 6, 4.5, 2);
+    ctx.fill();
+    rounded(ctx, ox + 16 + offB, footB, 6, 4.5, 2);
+    ctx.fill();
+
+    // Cute cat ears on top!
+    ctx.fillStyle = ink;
+    ctx.beginPath();
+    ctx.moveTo(ox + 8, 9 + bob);
+    ctx.lineTo(ox + 9, 2 + bob);
+    ctx.lineTo(ox + 14, 7 + bob);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(ox + 24, 9 + bob);
+    ctx.lineTo(ox + 23, 2 + bob);
+    ctx.lineTo(ox + 18, 7 + bob);
+    ctx.fill();
+
+    // Inner pink cat ears
+    ctx.fillStyle = earPink;
+    ctx.beginPath();
+    ctx.moveTo(ox + 9.5, 8 + bob);
+    ctx.lineTo(ox + 10, 3.8 + bob);
+    ctx.lineTo(ox + 13, 7 + bob);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(ox + 22.5, 8 + bob);
+    ctx.lineTo(ox + 22, 3.8 + bob);
+    ctx.lineTo(ox + 19, 7 + bob);
+    ctx.fill();
+
+    // Rounded kitty body with crisp dark-indigo sticker outline
+    ctx.fillStyle = ink;
+    rounded(ctx, ox + 7, 6 + bob, 18, 21, 7);
+    ctx.fill();
+
+    ctx.fillStyle = bodyCream;
+    rounded(ctx, ox + 8, 7 + bob, 16, 19, 6);
+    ctx.fill();
+
+    ctx.fillStyle = bodyShade;
+    rounded(ctx, ox + 8, 20 + bob, 16, 6, 5);
+    ctx.fill();
+
+    // Mint-cyan headphone arch & side earcups!
+    ctx.strokeStyle = headphoneBand;
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(ox + 16, 7 + bob);
-    ctx.lineTo(ox + 16, 2 + bob);
+    ctx.arc(ox + 16, 12 + bob, 8.5, Math.PI * 1.1, Math.PI * 1.9);
     ctx.stroke();
-    ctx.fillStyle = hurt ? '#fb7185' : visorGlow;
-    circle(ctx, ox + 16, 2 + bob, 2.2);
+
+    ctx.fillStyle = headphoneBand;
+    rounded(ctx, ox + 5.5, 10 + bob, 3.5, 6, 1.5);
+    ctx.fill();
+    rounded(ctx, ox + 23, 10 + bob, 3.5, 6, 1.5);
     ctx.fill();
 
-    // Hover boots
-    ctx.fillStyle = boot;
-    rounded(ctx, ox + 16 + offA, footA, 6, 4, 2);
-    ctx.fill();
-    rounded(ctx, ox + 16 + offB, footB, 6, 4, 2);
-    ctx.fill();
-    // Tiny thruster sparks on jump
-    if (index === 5) {
-      ctx.fillStyle = visorGlow;
-      ctx.fillRect(ox + 17 + offA, footA + 4, 4, 2);
-      ctx.fillRect(ox + 17 + offB, footB + 4, 4, 2);
-    }
-
-    // Decoder Bot chassis
-    ctx.fillStyle = chassis;
-    rounded(ctx, ox + 8, 7 + bob, 16, 20, 6);
-    ctx.fill();
-    ctx.fillStyle = chassisLight;
-    rounded(ctx, ox + 9, 8 + bob, 14, 9, 5);
-    ctx.fill();
-
-    // Flowing neon signal scarf
+    // Cozy coral ribbon scarf
     ctx.fillStyle = scarf;
-    rounded(ctx, ox + 7, 17 + bob, 18, 4, 2);
-    ctx.fill();
-    const tailLen = isRun ? 6 : 4;
-    ctx.fillRect(ox + 22, 18 + bob, tailLen, 3);
-
-    // Visor screen
-    ctx.fillStyle = visorBg;
-    rounded(ctx, ox + 10, 10 + bob, 13, 6.5, 2.5);
+    rounded(ctx, ox + 8, 17.5 + bob, 16, 3.8, 2);
     ctx.fill();
 
+    // Tiny cassette window detail on tummy
+    ctx.fillStyle = '#38d9a9';
+    rounded(ctx, ox + 12, 22 + bob, 8, 3, 1);
+    ctx.fill();
+
+    // Expressive glossy eyes + rosy cheeks!
     if (hurt) {
-      ctx.strokeStyle = '#fb7185';
-      ctx.lineWidth = 1.5;
-      [13.5, 19.5].forEach((x) => {
+      ctx.strokeStyle = '#ff4d6d';
+      ctx.lineWidth = 1.6;
+      [13, 20].forEach((x) => {
         ctx.beginPath();
-        ctx.moveTo(ox + x - 1.5, 11.8 + bob);
-        ctx.lineTo(ox + x + 1.5, 14.8 + bob);
-        ctx.moveTo(ox + x + 1.5, 11.8 + bob);
-        ctx.lineTo(ox + x - 1.5, 14.8 + bob);
+        ctx.moveTo(ox + x - 1.6, 11.2 + bob);
+        ctx.lineTo(ox + x + 1.6, 14.4 + bob);
+        ctx.moveTo(ox + x + 1.6, 11.2 + bob);
+        ctx.lineTo(ox + x - 1.6, 14.4 + bob);
         ctx.stroke();
       });
     } else {
-      // Glowing digital eyes
-      ctx.fillStyle = visorGlow;
-      rounded(ctx, ox + 12, 11.8 + bob, 3, 3, 1);
+      // Big dark glossy eyes with white sparkle highlights
+      ctx.fillStyle = ink;
+      circle(ctx, ox + 13, 12.8 + bob, 2.3);
       ctx.fill();
-      rounded(ctx, ox + 18, 11.8 + bob, 3, 3, 1);
+      circle(ctx, ox + 20, 12.8 + bob, 2.3);
       ctx.fill();
+
+      ctx.fillStyle = '#ffffff';
+      circle(ctx, ox + 12.3, 12 + bob, 0.9);
+      ctx.fill();
+      circle(ctx, ox + 19.3, 12 + bob, 0.9);
+      ctx.fill();
+
+      // Rosy pink cheeks
+      ctx.fillStyle = '#ff8787';
+      circle(ctx, ox + 10.2, 15 + bob, 1.4);
+      ctx.fill();
+      circle(ctx, ox + 22.4, 15 + bob, 1.4);
+      ctx.fill();
+
+      // Tiny happy cat mouth 'w'
+      ctx.fillStyle = ink;
+      ctx.fillRect(ox + 15.5, 14.4 + bob, 2, 1.2);
     }
-
-    // Core indicator dot on torso
-    ctx.fillStyle = '#34d399';
-    circle(ctx, ox + 16, 23 + bob, 1.8);
-    ctx.fill();
-
-    // Arms
-    ctx.fillStyle = chassisLight;
-    if (index === 5) {
-      rounded(ctx, ox + 5, 11 + bob, 4, 7, 2);
-      ctx.fill();
-    } else {
-      rounded(ctx, ox + 5, 16 + bob, 4, 7, 2);
-      ctx.fill();
-      rounded(ctx, ox + 23, 16 + bob, 4, 7, 2);
-      ctx.fill();
-    }
-
-    // Neon rim outline
-    ctx.strokeStyle = 'rgba(103, 232, 249, 0.72)';
-    ctx.lineWidth = 1.1;
-    rounded(ctx, ox + 8, 7 + bob, 16, 20, 6);
-    ctx.stroke();
 
     ctx.restore();
   };
 
   for (let i = 0; i < HERO_FRAME_COUNT; i++) drawFrame(i);
-}
-
-/* ------------------------------------------------------------------- cyber */
-
-function drawCyberFill(ctx: Ctx): void {
-  ctx.fillStyle = '#0f172a';
-  ctx.fillRect(0, 0, 32, 32);
-
-  ctx.fillStyle = '#1e293b';
-  ctx.fillRect(2, 2, 28, 28);
-
-  // Circuit trace lines
-  ctx.strokeStyle = 'rgba(56, 189, 248, 0.22)';
-  ctx.lineWidth = 1.2;
-  ctx.beginPath();
-  ctx.moveTo(4, 10);
-  ctx.lineTo(14, 10);
-  ctx.lineTo(18, 16);
-  ctx.lineTo(28, 16);
-  ctx.moveTo(10, 24);
-  ctx.lineTo(22, 24);
-  ctx.stroke();
-
-  ctx.fillStyle = 'rgba(56, 189, 248, 0.35)';
-  circle(ctx, 14, 10, 1.6);
-  ctx.fill();
-  circle(ctx, 22, 24, 1.6);
-  ctx.fill();
-
-  ctx.strokeStyle = 'rgba(15, 23, 42, 0.8)';
-  ctx.lineWidth = 1;
-  ctx.strokeRect(0.5, 0.5, 31, 31);
-}
-
-function drawCyberTop(ctx: Ctx): void {
-  drawCyberFill(ctx);
-
-  // Glowing neon deck cap
-  ctx.fillStyle = '#0284c7';
-  ctx.fillRect(0, 0, 32, 6);
-  ctx.fillStyle = '#38bdf8';
-  ctx.fillRect(0, 0, 32, 3);
-  ctx.fillStyle = '#bae6fd';
-  ctx.fillRect(3, 1, 10, 1.5);
-  ctx.fillRect(19, 1, 8, 1.5);
-}
-
-function drawCyberOneway(ctx: Ctx): void {
-  ctx.clearRect(0, 0, 32, 32);
-  ctx.fillStyle = '#1e293b';
-  rounded(ctx, 0, 5, 32, 9, 2);
-  ctx.fill();
-  ctx.fillStyle = '#34d399';
-  ctx.fillRect(1, 5, 30, 3);
-  ctx.fillStyle = 'rgba(52, 211, 153, 0.45)';
-  ctx.fillRect(5, 10, 6, 2);
-  ctx.fillRect(21, 10, 6, 2);
-}
-
-function drawScanlines(ctx: Ctx): void {
-  ctx.clearRect(0, 0, 4, 4);
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
-  ctx.fillRect(0, 0, 4, 1);
-}
-
-function drawPhaseSolid(ctx: Ctx, primary: string, hi: string, dark: string): void {
-  ctx.clearRect(0, 0, 32, 32);
-  ctx.fillStyle = dark;
-  rounded(ctx, 1, 1, 30, 30, 5);
-  ctx.fill();
-
-  ctx.fillStyle = primary;
-  rounded(ctx, 3, 3, 26, 26, 4);
-  ctx.fill();
-
-  ctx.fillStyle = hi;
-  ctx.fillRect(5, 4, 22, 4);
-
-  // Inner circuit trace glyph
-  ctx.strokeStyle = dark;
-  ctx.lineWidth = 2;
-  ctx.strokeRect(8, 10, 16, 12);
-  ctx.fillStyle = hi;
-  circle(ctx, 16, 16, 3);
-  ctx.fill();
-
-  ctx.strokeStyle = hi;
-  ctx.lineWidth = 1.5;
-  rounded(ctx, 1.5, 1.5, 29, 29, 5);
-  ctx.stroke();
-}
-
-function drawPhaseGhost(ctx: Ctx, stroke: string): void {
-  ctx.clearRect(0, 0, 32, 32);
-  ctx.fillStyle = stroke;
-  ctx.globalAlpha = 0.12;
-  rounded(ctx, 2, 2, 28, 28, 5);
-  ctx.fill();
-
-  ctx.globalAlpha = 0.78;
-  ctx.strokeStyle = stroke;
-  ctx.lineWidth = 2;
-  ctx.setLineDash([5, 4]);
-  rounded(ctx, 2.5, 2.5, 27, 27, 5);
-  ctx.stroke();
-  ctx.setLineDash([]);
-
-  // Center hollow dot
-  ctx.globalAlpha = 0.55;
-  ctx.strokeStyle = stroke;
-  ctx.lineWidth = 1.5;
-  circle(ctx, 16, 16, 3.5);
-  ctx.stroke();
-  ctx.globalAlpha = 1;
-}
-
-function drawRelay(ctx: Ctx): void {
-  ctx.clearRect(0, 0, 28, 28);
-  ctx.fillStyle = 'rgba(34, 211, 238, 0.28)';
-  circle(ctx, 14, 14, 12);
-  ctx.fill();
-
-  ctx.beginPath();
-  ctx.moveTo(14, 2);
-  ctx.lineTo(25, 14);
-  ctx.lineTo(14, 26);
-  ctx.lineTo(3, 14);
-  ctx.closePath();
-  ctx.fillStyle = '#06b6d4';
-  ctx.fill();
-  ctx.strokeStyle = '#a5f3fc';
-  ctx.lineWidth = 2;
-  ctx.stroke();
-
-  ctx.beginPath();
-  ctx.moveTo(14, 7);
-  ctx.lineTo(20, 14);
-  ctx.lineTo(14, 21);
-  ctx.lineTo(8, 14);
-  ctx.closePath();
-  ctx.fillStyle = '#ecfeff';
-  ctx.fill();
-}
-
-function drawShard(ctx: Ctx): void {
-  ctx.clearRect(0, 0, 26, 26);
-  ctx.beginPath();
-  ctx.moveTo(13, 1);
-  ctx.lineTo(23, 10);
-  ctx.lineTo(17, 25);
-  ctx.lineTo(9, 25);
-  ctx.lineTo(3, 10);
-  ctx.closePath();
-  ctx.fillStyle = '#34d399';
-  ctx.fill();
-  ctx.strokeStyle = '#d1fae5';
-  ctx.lineWidth = 1.6;
-  ctx.stroke();
-
-  ctx.beginPath();
-  ctx.moveTo(13, 4);
-  ctx.lineTo(19, 11);
-  ctx.lineTo(13, 21);
-  ctx.lineTo(7, 11);
-  ctx.closePath();
-  ctx.fillStyle = '#a7f3d0';
-  ctx.fill();
-}
-
-function drawCheckpoint(ctx: Ctx, active: boolean): void {
-  ctx.clearRect(0, 0, 32, 48);
-  // Base pedestal
-  ctx.fillStyle = '#334155';
-  rounded(ctx, 4, 40, 24, 8, 3);
-  ctx.fill();
-  // Pillar
-  ctx.fillStyle = '#64748b';
-  ctx.fillRect(13, 14, 6, 27);
-  // Beacon housing
-  ctx.fillStyle = '#1e293b';
-  rounded(ctx, 7, 4, 18, 14, 4);
-  ctx.fill();
-  // Beacon light
-  ctx.fillStyle = active ? '#34d399' : '#94a3b8';
-  rounded(ctx, 10, 7, 12, 8, 3);
-  ctx.fill();
-  if (active) {
-    ctx.fillStyle = 'rgba(52, 211, 153, 0.35)';
-    circle(ctx, 16, 11, 10);
-    ctx.fill();
-  }
-}
-
-function drawCipherKey(ctx: Ctx): void {
-  ctx.clearRect(0, 0, 28, 28);
-  ctx.fillStyle = 'rgba(251, 191, 36, 0.25)';
-  circle(ctx, 14, 14, 12);
-  ctx.fill();
-
-  ctx.strokeStyle = '#fbbf24';
-  ctx.lineWidth = 3;
-  circle(ctx, 10, 14, 5.5);
-  ctx.stroke();
-
-  ctx.fillStyle = '#fde68a';
-  ctx.fillRect(15, 12.5, 10, 3);
-  ctx.fillRect(20, 15, 2.5, 4);
-  ctx.fillRect(23.5, 15, 2.5, 3);
-}
-
-function drawCipherGate(ctx: Ctx): void {
-  ctx.clearRect(0, 0, 32, 96);
-  // Top and bottom emitters
-  ctx.fillStyle = '#334155';
-  rounded(ctx, 4, 0, 24, 10, 3);
-  ctx.fill();
-  rounded(ctx, 4, 86, 24, 10, 3);
-  ctx.fill();
-
-  // Energy barrier field
-  ctx.fillStyle = 'rgba(244, 63, 94, 0.35)';
-  ctx.fillRect(9, 10, 14, 76);
-  ctx.fillStyle = '#fb7185';
-  ctx.fillRect(14, 10, 4, 76);
-
-  // Lock emblem in center
-  ctx.fillStyle = '#0f172a';
-  rounded(ctx, 8, 38, 16, 20, 4);
-  ctx.fill();
-  ctx.strokeStyle = '#fbbf24';
-  ctx.lineWidth = 2;
-  rounded(ctx, 8, 38, 16, 20, 4);
-  ctx.stroke();
-  ctx.fillStyle = '#fbbf24';
-  circle(ctx, 16, 48, 3);
-  ctx.fill();
-}
-
-function drawLaserEmitter(ctx: Ctx): void {
-  ctx.clearRect(0, 0, 32, 32);
-  ctx.fillStyle = '#1e293b';
-  rounded(ctx, 4, 4, 24, 24, 6);
-  ctx.fill();
-  ctx.strokeStyle = '#64748b';
-  ctx.lineWidth = 2;
-  rounded(ctx, 4, 4, 24, 24, 6);
-  ctx.stroke();
-  ctx.fillStyle = '#f43f5e';
-  circle(ctx, 16, 16, 6);
-  ctx.fill();
-  ctx.fillStyle = '#fecdd3';
-  circle(ctx, 16, 16, 2.5);
-  ctx.fill();
-}
-
-function drawDrone(ctx: Ctx): void {
-  ctx.clearRect(0, 0, 64, 32);
-  const drawFrame = (ox: number, wingLift: number) => {
-    // Thruster glow
-    ctx.fillStyle = 'rgba(244, 63, 94, 0.35)';
-    circle(ctx, ox + 16, 26, 5);
-    ctx.fill();
-
-    // Wings
-    ctx.fillStyle = '#475569';
-    rounded(ctx, ox + 2, 11 + wingLift, 8, 5, 2);
-    ctx.fill();
-    rounded(ctx, ox + 22, 11 + wingLift, 8, 5, 2);
-    ctx.fill();
-
-    // Chassis
-    ctx.fillStyle = '#1e293b';
-    rounded(ctx, ox + 6, 7, 20, 16, 7);
-    ctx.fill();
-    ctx.strokeStyle = '#fb7185';
-    ctx.lineWidth = 1.6;
-    rounded(ctx, ox + 6, 7, 20, 16, 7);
-    ctx.stroke();
-
-    // Scanning optic visor
-    ctx.fillStyle = '#f43f5e';
-    rounded(ctx, ox + 10, 12, 12, 5, 2.5);
-    ctx.fill();
-    ctx.fillStyle = '#ffe4e6';
-    circle(ctx, ox + 16 + (ox === 0 ? -2 : 2), 14.5, 1.8);
-    ctx.fill();
-  };
-  drawFrame(0, 0);
-  drawFrame(32, -2);
 }
 
 /* ------------------------------------------------------------------- entry */
@@ -764,13 +941,13 @@ export function createGameTextures(scene: Phaser.Scene): void {
   makeCanvas(scene, TEX.tileCyberOneway, 32, 32, drawCyberOneway);
   makeCanvas(scene, TEX.scanlines, 4, 4, drawScanlines);
   makeCanvas(scene, TEX.tilePhaseA, 32, 32, (ctx) =>
-    drawPhaseSolid(ctx, '#0891b2', '#67e8f9', '#083344'),
+    drawPhaseSolid(ctx, '#22b8cf', '#99e9f2', '#0b7285', false),
   );
-  makeCanvas(scene, TEX.tilePhaseAGhost, 32, 32, (ctx) => drawPhaseGhost(ctx, '#22d3ee'));
+  makeCanvas(scene, TEX.tilePhaseAGhost, 32, 32, (ctx) => drawPhaseGhost(ctx, '#66d9e8'));
   makeCanvas(scene, TEX.tilePhaseB, 32, 32, (ctx) =>
-    drawPhaseSolid(ctx, '#d97706', '#fde68a', '#451a03'),
+    drawPhaseSolid(ctx, '#ff922b', '#ffe066', '#d9480f', true),
   );
-  makeCanvas(scene, TEX.tilePhaseBGhost, 32, 32, (ctx) => drawPhaseGhost(ctx, '#fbbf24'));
+  makeCanvas(scene, TEX.tilePhaseBGhost, 32, 32, (ctx) => drawPhaseGhost(ctx, '#ffc078'));
   makeCanvas(scene, TEX.spike, 32, 32, drawSpike);
   makeCanvas(scene, TEX.spring, 32, 32, drawSpring);
   makeCanvas(scene, TEX.platform, 96, 24, drawPlatform);
@@ -791,13 +968,21 @@ export function createGameTextures(scene: Phaser.Scene): void {
     ctx.fillStyle = '#ffffff';
     ctx.fill();
   });
+  makeCanvas(scene, TEX.starParticle, 14, 14, (ctx) => {
+    ctx.fillStyle = '#ffffff';
+    starPath(ctx, 7, 7, 5, 6.5, 3);
+    ctx.fill();
+  });
+  makeCanvas(scene, TEX.confetti, 10, 6, (ctx) => {
+    ctx.fillStyle = '#ffffff';
+    rounded(ctx, 0, 0, 10, 6, 2);
+    ctx.fill();
+  });
 
-  // Hero, walker, and drone are strips, so we slice them into frames manually.
   makeCanvas(scene, TEX.hero, HERO_FRAME_SIZE * HERO_FRAME_COUNT, HERO_FRAME_SIZE, (ctx) => {
     drawHero(ctx);
   });
   addStripFrames(scene, TEX.hero, HERO_FRAME_COUNT, HERO_FRAME_SIZE);
-
   addStripFrames(scene, TEX.walker, 2, 32);
   addStripFrames(scene, TEX.drone, 2, 32);
 }

@@ -70,6 +70,8 @@ export class GameScene extends Phaser.Scene {
   private cipherMask: boolean[] = [];
   private hintInFlight = false;
   private timerEmitAccum = 0;
+  private coinCombo = 0;
+  private lastCoinAt = 0;
   private tuning?: TuningPanel;
   private platformPrev = new Map<MovingPlatform, { x: number; y: number }>();
 
@@ -93,6 +95,8 @@ export class GameScene extends Phaser.Scene {
     this.keysCollected = 0;
     this.hintInFlight = false;
     this.timerEmitAccum = 0;
+    this.coinCombo = 0;
+    this.lastCoinAt = 0;
     this.platformPrev.clear();
 
     gameState.startLevel(def.id);
@@ -360,13 +364,18 @@ export class GameScene extends Phaser.Scene {
     }
 
     audio.playPhaseShift(this.activePhase);
-    const tint = this.activePhase === 'cyan' ? 0x22d3ee : 0xf59e0b;
-    // Brief phase aura glow on the Decoder Bot
-    this.player.setTint(this.activePhase === 'cyan' ? 0xe0f2fe : 0xfde68a);
+    const tint = this.activePhase === 'cyan' ? 0x38d9a9 : 0xff922b;
+    this.player.setTint(this.activePhase === 'cyan' ? 0xc3fae8 : 0xffe066);
     this.time.delayedCall(160, () => {
       if (this.player.active && !this.player.dead) this.player.clearTint();
     });
-    this.burst(this.player.x, this.player.y, tint, 8);
+    this.burst(this.player.x, this.player.y, tint, 9, true);
+    this.popFloatingText(
+      this.player.x,
+      this.player.y - 24,
+      this.activePhase === 'cyan' ? '♪ SIDE A!' : '♫ SIDE B!',
+      this.activePhase === 'cyan' ? '#63e6be' : '#ffd43b',
+    );
     this.cameras.main.flash(
       85,
       this.activePhase === 'cyan' ? 20 : 80,
@@ -380,17 +389,37 @@ export class GameScene extends Phaser.Scene {
 
   private handleCoin(coin: Coin): void {
     if (!coin.collect()) return;
-    gameState.addCoin(10);
-    audio.playCoin();
-    this.burst(coin.x, coin.y, 0xffd166, 6);
+    const now = this.time.now;
+    this.coinCombo = now - this.lastCoinAt < 2000 ? this.coinCombo + 1 : 0;
+    this.lastCoinAt = now;
+
+    const bonus = this.coinCombo >= 4 ? 15 : 10;
+    gameState.addCoin(bonus);
+    audio.playCoinNote(this.coinCombo);
+    this.burst(coin.x, coin.y, 0xffd43b, 7, true);
+
+    const note = this.coinCombo % 2 === 0 ? '♪' : '♫';
+    const label =
+      this.coinCombo >= 7
+        ? `★ ENCORE x${this.coinCombo + 1}!`
+        : this.coinCombo >= 3
+          ? `${note} GROOVY x${this.coinCombo + 1}!`
+          : `${note} +${bonus}`;
+    this.popFloatingText(
+      coin.x,
+      coin.y - 12,
+      label,
+      this.coinCombo >= 3 ? '#ff8787' : '#ffe066',
+    );
   }
 
   private handleShard(shard: DataShard): void {
     if (!shard.collect()) return;
     gameState.addCoin(shard.bonusPoints);
     audio.playShard();
-    this.burst(shard.x, shard.y, 0x34d399, 12);
-    bus.emit('toast', { text: `DATA SHARD DECODED! +${shard.bonusPoints} pts` });
+    this.burst(shard.x, shard.y, 0xff6b9d, 14, true);
+    this.popFloatingText(shard.x, shard.y - 16, `★ GOLD VINYL +${shard.bonusPoints}!`, '#63e6be');
+    bus.emit('toast', { text: `★ GOLD VINYL SPIN! +${shard.bonusPoints} pts` });
   }
 
   private handleRelay(relay: RelayNode): void {
@@ -402,7 +431,8 @@ export class GameScene extends Phaser.Scene {
       this.player.body.setVelocityY(-260);
     }
     audio.playRelay();
-    this.burst(relay.x, relay.y, 0x22d3ee, 10);
+    this.burst(relay.x, relay.y, 0x63e6be, 11, true);
+    this.popFloatingText(relay.x, relay.y - 16, '★ ENCORE!', '#99e9f2');
     this.hitstopMs = 28;
   }
 
@@ -476,8 +506,9 @@ export class GameScene extends Phaser.Scene {
       else if (player instanceof SignalRunner) player.rechargeDash();
       gameState.addScore(enemy.points);
       audio.playStomp();
-      this.burst(enemy.x, enemy.y, 0x9a6cff, 10);
-      this.cameras.main.shake(70, 0.0038);
+      this.burst(enemy.x, enemy.y, 0xff6b9d, 12, true);
+      this.popFloatingText(enemy.x, enemy.y - 16, `BOP! +${enemy.points} ★`, '#fcc2d7');
+      this.cameras.main.shake(65, 0.0035);
       this.hitstopMs = 35;
       return;
     }
@@ -615,10 +646,11 @@ export class GameScene extends Phaser.Scene {
     });
 
     audio.playWin();
-    this.burst(this.player.x, this.player.y - 24, 0x7ef2d0, 22);
-    this.cameras.main.flash(180, 255, 255, 255);
+    this.celebrateConfetti(this.player.x, this.player.y - 20);
+    this.popFloatingText(this.player.x, this.player.y - 38, '★ STAGE CLEAR! ★', '#ffe066');
+    this.cameras.main.flash(180, 255, 245, 220);
 
-    this.time.delayedCall(540, () => this.finishRun('complete', timeMs, deaths, rank));
+    this.time.delayedCall(620, () => this.finishRun('complete', timeMs, deaths, rank));
   }
 
   private finishRun(
@@ -687,19 +719,63 @@ export class GameScene extends Phaser.Scene {
 
   /* ------------------------------------------------------------ effects */
 
-  private burst(x: number, y: number, tint: number, quantity: number): void {
-    const emitter = this.add.particles(x, y, TEX.particle, {
-      speed: { min: 60, max: 190 },
-      angle: { min: 200, max: 340 },
-      lifespan: 420,
-      gravityY: 520,
-      scale: { start: 0.9, end: 0 },
+  private burst(x: number, y: number, tint: number, quantity: number, stars = false): void {
+    const tex = stars && this.textures.exists(TEX.starParticle) ? TEX.starParticle : TEX.particle;
+    const emitter = this.add.particles(x, y, tex, {
+      speed: { min: 65, max: 200 },
+      angle: { min: 195, max: 345 },
+      lifespan: 450,
+      gravityY: 500,
+      scale: { start: stars ? 0.85 : 0.9, end: 0 },
+      rotate: stars ? { min: -120, max: 120 } : 0,
       alpha: { start: 1, end: 0 },
       tint,
       emitting: false,
     });
     emitter.setDepth(DEPTH.effects);
     emitter.explode(quantity);
-    this.time.delayedCall(700, () => emitter.destroy());
+    this.time.delayedCall(720, () => emitter.destroy());
+  }
+
+  private celebrateConfetti(x: number, y: number): void {
+    const tex = this.textures.exists(TEX.confetti) ? TEX.confetti : TEX.particle;
+    const emitter = this.add.particles(x, y, tex, {
+      speed: { min: 130, max: 340 },
+      angle: { min: 210, max: 330 },
+      lifespan: 900,
+      gravityY: 420,
+      scale: { start: 1.15, end: 0.2 },
+      rotate: { min: -180, max: 180 },
+      tint: [0xff6b9d, 0xffd43b, 0x38d9a9, 0x74c0fc, 0xff922b],
+      emitting: false,
+    });
+    emitter.setDepth(DEPTH.effects + 2);
+    emitter.explode(36);
+    this.burst(x, y, 0xffe066, 16, true);
+    this.time.delayedCall(950, () => emitter.destroy());
+  }
+
+  private popFloatingText(x: number, y: number, label: string, color: string): void {
+    const txt = this.add
+      .text(x, y, label, {
+        fontFamily: GAME.FONT,
+        fontSize: '14px',
+        fontStyle: 'bold',
+        color,
+        stroke: '#241b4d',
+        strokeThickness: 4,
+      })
+      .setOrigin(0.5)
+      .setDepth(DEPTH.effects + 3);
+
+    this.tweens.add({
+      targets: txt,
+      y: y - 28,
+      alpha: { from: 1, to: 0 },
+      scale: { from: 0.85, to: 1.1 },
+      duration: 620,
+      ease: 'Back.easeOut',
+      onComplete: () => txt.destroy(),
+    });
   }
 }

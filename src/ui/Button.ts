@@ -9,8 +9,7 @@ export interface ButtonOptions {
 }
 
 /**
- * A small labelled button used by the menus. Box + text in a container, with
- * hover/press feedback. Nothing fancy — easy to restyle.
+ * Cheerful Sticker-Pop menu button with white sticker outline and hover bounce!
  */
 export class Button extends Phaser.GameObjects.Container {
   private bg: Phaser.GameObjects.Rectangle;
@@ -23,17 +22,18 @@ export class Button extends Phaser.GameObjects.Container {
 
     const width = options.width ?? 240;
     const height = options.height ?? 46;
-    this.normal = options.primary ? 0x2f9e6b : 0x2b3442;
-    this.hover = options.primary ? 0x37bf80 : 0x3a465a;
+    this.normal = options.primary ? 0xff4d6d : 0x3b287a;
+    this.hover = options.primary ? 0xff6b9d : 0x5f3dc4;
 
     this.bg = scene.add.rectangle(0, 0, width, height, this.normal, 1).setOrigin(0.5);
-    this.bg.setStrokeStyle(2, 0x000000, 0.18);
+    this.bg.setStrokeStyle(2.5, options.primary ? 0xffe066 : 0xffffff, 0.9);
 
     this.labelText = scene.add
       .text(0, 0, label, {
         fontFamily: GAME.FONT,
-        fontSize: '18px',
-        color: '#f4f8ff',
+        fontSize: '17px',
+        fontStyle: 'bold',
+        color: '#fff9db',
       })
       .setOrigin(0.5);
 
@@ -41,10 +41,17 @@ export class Button extends Phaser.GameObjects.Container {
     this.setSize(width, height);
     this.setInteractive({ useHandCursor: true });
 
-    this.on('pointerover', () => this.bg.setFillStyle(this.hover));
-    this.on('pointerout', () => this.bg.setFillStyle(this.normal));
+    this.on('pointerover', () => {
+      this.bg.setFillStyle(this.hover);
+      this.setScale(1.03);
+    });
+    this.on('pointerout', () => {
+      this.bg.setFillStyle(this.normal);
+      this.setScale(1);
+    });
     this.on('pointerdown', () => {
       this.bg.setFillStyle(this.normal);
+      this.setScale(0.97);
       options.onClick();
     });
 
@@ -53,6 +60,6 @@ export class Button extends Phaser.GameObjects.Container {
 
   setSelected(selected: boolean): void {
     this.bg.setFillStyle(selected ? this.hover : this.normal);
-    this.bg.setStrokeStyle(selected ? 3 : 2, 0xffffff, selected ? 0.55 : 0.18);
+    this.bg.setStrokeStyle(selected ? 3.5 : 2.5, 0xffe066, selected ? 1 : 0.85);
   }
 }

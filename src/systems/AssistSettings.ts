@@ -13,7 +13,7 @@ class AssistSettings {
   slowMo = false;
   infiniteDash = false;
   calmEcho = false;
-  scanlines = true;
+  scanlines = false;
 
   get timeScale(): number {
     return this.slowMo ? 0.8 : 1;

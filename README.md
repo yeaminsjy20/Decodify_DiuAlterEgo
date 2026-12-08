@@ -1,6 +1,6 @@
-# Decodify — Signal-Shift Cyber Platformer
+# Decodify — Cassette-Cat & Toybox Symphony Edition
 
-**Decodify** is an expanded 2D Phaser 3 + TypeScript platformer built for the **Decode December: Online Preliminary Hackathon**. It expands the 2-level starter into a cohesive 6-stage campaign featuring **Phase-Decode Shifting**, **Signal Dash**, **Relay Nodes**, **Telegraphed Pulse Lasers**, **Cipher Key Gates**, **Sentinel Drones**, procedural Web Audio synthesis, speedrun medals, Assist Mode, and two runtime AI systems with deterministic offline fallbacks.
+**Decodify** is a joyful, musical 2D Phaser 3 + TypeScript platformer built for the **Decode December: Online Preliminary Hackathon**. Play as **Pip the Cassette-Cat** across a vibrant 6-track sticker-pop campaign where every action plays like a musical toy instrument — featuring **Cassette Side-A / Side-B Flipping (`♪` / `♫`)**, **360° Somersault Boogie-Dash**, **Encore Star-Bubbles**, **Pentatonic Marimba Coin Combos**, **Rewind Pip (`◄◄ REWIND`) Ghost Chases**, **`D-E-C-O-D-E` Sticker Letters**, **Confetti Celebrations**, and two runtime AI systems (**DJ Boombox Oracle** + **AI Mixtape Stage Forge**) with seamless offline fallbacks.
 
 ---
 
@@ -42,7 +42,7 @@ All mechanics and entities are original builds (not copied from `docs/CHALLENGES
 - **Telegraphed Pulse Lasers (`hazard.laser`):** Cycle `IDLE → TELEGRAPH → ACTIVE` and optionally lock to `cyan` or `amber` phase so players can phase-shift safely through them.
 - **Echo Glitch (`enemy.echo`):** A corrupted neon-magenta clone that records your exact trajectory via `EchoTrailBuffer` and replays your movements 2.7 seconds behind you in the finale — standing still or backtracking lets your past catch up! (Pauseable in Assist Mode.)
 - **Cipher Letters (`D-E-C-O-D-E` / `K-E-Y`) & Locked Firewall Gates (`cipher.key`, `cipher.gate`):** Glowing holographic letter fragments that light up live HUD slots (`[ D E C O D E ]`) and persist across Checkpoint syncs before shattering the wall-sealed Vault Gate.
-- **Neon Cyber Visual Overhaul:** Custom **Decoder Bot** hero with phase-reactive glow, dark metallic circuit-board tiles for World 2 themes (`cyber`, `aurora`, `vault`), RGB glitching `DECODIFY` title logo, and toggleable **CRT scanlines** in Pause.
+- **Sticker-Pop Cassette Carnival Visuals & Toybox Symphony Audio:** Custom **Pip the Cassette-Cat** hero (cat-ear headphones, rosy cheeks, ribbon tail, 360° mid-air somersault flips), musical **`♪` Side-A / `♫` Side-B** sticker blocks, **DJ Boombox** NPCs, **Fuzz-Bop** & **Vinyl-Bee** critters, **Gold Vinyl** bonus discs, carnival pennant & spinning vinyl-sun parallax backgrounds, **pentatonic marimba coin melody combos**, floating musical popups, and stage-clear **confetti cannons**!
 - **Checkpoints (`checkpoint`):** Mid-level sync beacons that lock in your respawn point *and* collected Cipher Letters across deaths (cleared by full restart `R`).
 - **Sentinel Drones (`enemy.drone`):** Hovering sine-wave patrol enemies worth `200 pts` that recharge Signal Dash on stomp.
 - **Data Shards (`shard`):** High-value `50 pts` collectibles hidden on upper skill paths.

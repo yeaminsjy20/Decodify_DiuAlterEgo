@@ -15,7 +15,7 @@ export interface World {
 export const WORLDS: World[] = [
   {
     id: 1,
-    name: 'World 1 · Meadow Training',
+    name: 'Side 1 · Sunshine Meadow',
     levels: [
       level11 as unknown as LevelDef,
       level12 as unknown as LevelDef,
@@ -23,7 +23,7 @@ export const WORLDS: World[] = [
   },
   {
     id: 2,
-    name: 'World 2 · Signal Sector',
+    name: 'Side 2 · Cassette Carnival',
     levels: [
       level21 as unknown as LevelDef,
       level22 as unknown as LevelDef,

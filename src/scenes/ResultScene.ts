@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { bus } from '@/core/EventBus';
+import { TEX } from '@/core/textures';
 import { getLevel, nextLevel } from '@/levels/worlds';
 import { audio } from '@/systems/AudioManager';
 import { gameState } from '@/systems/GameState';
@@ -32,18 +33,33 @@ export class ResultScene extends Phaser.Scene {
     const best = save.bestFor(data.levelId);
 
     this.add
-      .rectangle(0, 0, GAME.WIDTH, GAME.HEIGHT, complete ? 0x0b1f1c : 0x241019, 0.94)
+      .rectangle(0, 0, GAME.WIDTH, GAME.HEIGHT, complete ? 0x241b4d : 0x3b1847, 0.95)
       .setOrigin(0)
       .setDepth(DEPTH.background);
 
+    if (complete && this.textures.exists(TEX.confetti)) {
+      const confetti = this.add.particles(GAME.WIDTH / 2, 70, TEX.confetti, {
+        x: { min: -340, max: 340 },
+        speedY: { min: 60, max: 180 },
+        speedX: { min: -60, max: 60 },
+        lifespan: 2400,
+        rotate: { min: -180, max: 180 },
+        scale: { start: 1.1, end: 0.4 },
+        tint: [0xff6b9d, 0xffd43b, 0x38d9a9, 0x74c0fc, 0xff922b],
+        quantity: 2,
+        frequency: 110,
+      });
+      confetti.setDepth(DEPTH.overlay - 1);
+    }
+
     this.add
-      .text(GAME.WIDTH / 2, 86, complete ? 'LEVEL COMPLETE' : 'SIGNAL LOST', {
+      .text(GAME.WIDTH / 2, 84, complete ? '★  TRACK COMPLETE!  ★' : 'TAPE TANGLED!', {
         fontFamily: GAME.FONT,
-        fontSize: '50px',
+        fontSize: '48px',
         fontStyle: 'bold',
-        color: complete ? '#6ee7b7' : '#fda4af',
-        stroke: '#08121f',
-        strokeThickness: 8,
+        color: complete ? '#ffe066' : '#ff8787',
+        stroke: '#181136',
+        strokeThickness: 9,
       })
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);

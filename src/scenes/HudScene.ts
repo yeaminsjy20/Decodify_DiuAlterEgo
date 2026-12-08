@@ -44,13 +44,13 @@ export class HudScene extends Phaser.Scene {
     const level = getLevel(this.levelId);
 
     this.add
-      .rectangle(0, 0, GAME.WIDTH, 56, 0x07101f, 0.72)
+      .rectangle(0, 0, GAME.WIDTH, 56, 0x241b4d, 0.82)
       .setOrigin(0)
       .setScrollFactor(0)
       .setDepth(DEPTH.hud - 1);
 
     this.add
-      .rectangle(0, 56, GAME.WIDTH, 2, 0x22d3ee, 0.35)
+      .rectangle(0, 56, GAME.WIDTH, 3, 0xffd43b, 0.75)
       .setOrigin(0)
       .setScrollFactor(0)
       .setDepth(DEPTH.hud - 1);
@@ -69,24 +69,24 @@ export class HudScene extends Phaser.Scene {
       .setDepth(DEPTH.hud);
 
     this.phasePill = this.add
-      .text(224, 28, 'PHASE: CYAN', {
+      .text(220, 28, '♪ SIDE A', {
         fontFamily: GAME.MONO,
         fontSize: '12px',
         fontStyle: 'bold',
         color: '#083344',
-        backgroundColor: '#22d3ee',
+        backgroundColor: '#63e6be',
         padding: { x: 8, y: 4 },
       })
       .setOrigin(0, 0.5)
       .setDepth(DEPTH.hud);
 
     this.dashPill = this.add
-      .text(334, 28, 'DASH ●', {
+      .text(314, 28, 'BOOGIE ●', {
         fontFamily: GAME.MONO,
         fontSize: '12px',
         fontStyle: 'bold',
-        color: '#064e3b',
-        backgroundColor: '#34d399',
+        color: '#241b4d',
+        backgroundColor: '#ffe066',
         padding: { x: 7, y: 4 },
       })
       .setOrigin(0, 0.5)
@@ -162,12 +162,12 @@ export class HudScene extends Phaser.Scene {
       .text(
         GAME.WIDTH / 2,
         GAME.HEIGHT - 12,
-        'SHIFT/E phase shift   ·   X signal dash   ·   H ai hint   ·   M mute   ·   R restart   ·   ~ tune',
+        'SHIFT/E flip tape (♪/♫)  ·  X boogie dash  ·  H dj ai hint  ·  M mute  ·  R restart  ·  ~ tune',
         {
           fontFamily: GAME.MONO,
           fontSize: '11px',
-          color: '#cbd5e1',
-          backgroundColor: '#07101f88',
+          color: '#fff9db',
+          backgroundColor: '#241b4dbb',
           padding: { x: 10, y: 3 },
         },
       )
@@ -252,22 +252,22 @@ export class HudScene extends Phaser.Scene {
   private updatePhase(phase: SignalPhase): void {
     if (phase === 'cyan') {
       this.phasePill
-        .setText('PHASE: CYAN')
+        .setText('♪ SIDE A')
         .setColor('#083344')
-        .setBackgroundColor('#22d3ee');
+        .setBackgroundColor('#63e6be');
     } else {
       this.phasePill
-        .setText('PHASE: AMBER')
+        .setText('♫ SIDE B')
         .setColor('#451a03')
-        .setBackgroundColor('#fbbf24');
+        .setBackgroundColor('#ff922b');
     }
   }
 
   private updateDash(ready: boolean): void {
     if (ready) {
-      this.dashPill.setText('DASH ●').setColor('#064e3b').setBackgroundColor('#34d399');
+      this.dashPill.setText('BOOGIE ●').setColor('#241b4d').setBackgroundColor('#ffe066');
     } else {
-      this.dashPill.setText('DASH ○').setColor('#94a3b8').setBackgroundColor('#1e293b');
+      this.dashPill.setText('BOOGIE ○').setColor('#adb5bd').setBackgroundColor('#343a40');
     }
   }
 

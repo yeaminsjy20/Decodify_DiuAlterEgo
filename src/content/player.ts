@@ -40,6 +40,7 @@ export const PLAYER_SPEC: PlayerSpec = {
   runFrameRate: 12,
 };
 
+const RIBBON_TINTS = [0x38d9a9, 0xff6b9d, 0xffd43b, 0x74c0fc];
 const DASH_SPEED = 590;
 const DASH_DURATION_MS = 145;
 const DASH_COOLDOWN_MS = 180;
@@ -95,6 +96,7 @@ export class SignalRunner extends Player {
     super.springBounce();
     this.rechargeDash();
     this.squash(0.8, 1.28);
+    this.doJoyFlip();
   }
 
   override update(time: number, delta: number): void {
@@ -181,12 +183,28 @@ export class SignalRunner extends Player {
 
     audio.playDash();
     this.squash(1.26, 0.78);
-    gameScene.cameras.main.shake(55, 0.0025);
+    if (!this.body.blocked.down) {
+      this.doJoyFlip();
+    }
+    gameScene.cameras.main.shake(50, 0.0022);
     this.spawnAfterimage();
+    this.spawnDust(5);
+  }
+
+  /** Playful 360-degree mid-air somersault spin (visual only; Arcade body never rotates). */
+  private doJoyFlip(): void {
+    const spinDir = this.direction >= 0 ? 360 : -360;
+    this.setAngle(0);
+    this.scene.tweens.add({
+      targets: this,
+      angle: spinDir,
+      duration: 310,
+      ease: 'Cubic.easeOut',
+      onComplete: () => this.setAngle(0),
+    });
   }
 
   private squash(scaleX: number, scaleY: number): void {
-    this.scene.tweens.killTweensOf(this);
     this.setScale(scaleX, scaleY);
     this.scene.tweens.add({
       targets: this,
@@ -198,36 +216,38 @@ export class SignalRunner extends Player {
   }
 
   private spawnAfterimage(): void {
+    const tint = RIBBON_TINTS[this.dashCounter % RIBBON_TINTS.length] ?? 0x38d9a9;
     const ghost = this.scene.add
       .sprite(this.x, this.y, this.texture.key, this.frame.name)
       .setFlipX(this.flipX)
       .setDepth(DEPTH.player - 1)
-      .setTint(0x22d3ee)
-      .setAlpha(0.65);
+      .setTint(tint)
+      .setAlpha(0.68);
 
     this.scene.tweens.add({
       targets: ghost,
       alpha: 0,
       scaleX: 0.85,
       scaleY: 0.85,
-      duration: 190,
+      duration: 210,
       onComplete: () => ghost.destroy(),
     });
   }
 
   private spawnDust(count: number): void {
-    const emitter = this.scene.add.particles(this.x, this.y + 12, TEX.particle, {
-      speed: { min: 25, max: 95 },
+    const tex = this.scene.textures.exists(TEX.starParticle) ? TEX.starParticle : TEX.particle;
+    const emitter = this.scene.add.particles(this.x, this.y + 12, tex, {
+      speed: { min: 30, max: 110 },
       angle: { min: 190, max: 350 },
-      lifespan: 260,
-      scale: { start: 0.55, end: 0 },
-      alpha: { start: 0.7, end: 0 },
-      tint: 0xdbeafe,
+      lifespan: 300,
+      scale: { start: 0.65, end: 0 },
+      alpha: { start: 0.9, end: 0 },
+      tint: [0xffe066, 0x63e6be, 0xff8787],
       emitting: false,
     });
     emitter.setDepth(DEPTH.effects);
     emitter.explode(count);
-    this.scene.time.delayedCall(320, () => emitter.destroy());
+    this.scene.time.delayedCall(340, () => emitter.destroy());
   }
 }
 
