@@ -3,23 +3,24 @@ import { DEPTH, GAME } from '@/config/game';
 import { createEntity } from '@/core/Registry';
 import { TEX } from '@/core/textures';
 import { levelHeight, levelWidth, kindForChar } from '@/data/legend';
+import { CipherKey } from '@/entities/CipherKey';
+import { EchoGlitch } from '@/entities/EchoGlitch';
+import { PulseLaser } from '@/entities/PulseLaser';
 import { Spring } from '@/entities/Spring';
 import { Spikes } from '@/entities/Spikes';
 import { tileCenter } from '@/utils/math';
+import { isPhaseTileSolid } from '@/utils/phase';
 import type { GameScene } from '@/scenes/GameScene';
 import type { Goal } from '@/entities/Goal';
-import type { LevelDef, TileKind } from '@/types';
+import type { LevelDef, SignalPhase, TileKind } from '@/types';
 
 /**
  * Turns a level definition into a playable world.
  *
- * Responsibilities:
- *  - draw tiles
- *  - build *merged* static bodies for solid and one-way runs
- *  - place objects through the entity registry
- *  - answer `isSolidAt()` for enemies and other systems
- *
- * It knows nothing about the player, HUD, or scoring.
+ * Upgraded for Decodify Signal-Shift edition:
+ *  - builds merged static bodies for `solid`, `oneway`, `phaseA`, and `phaseB`
+ *  - dynamically switches `phaseA` / `phaseB` solidity & wireframe textures
+ *  - tracks PulseLaser instances for per-frame updates
  */
 export class LevelManager {
   readonly tileSize: number;
@@ -30,10 +31,18 @@ export class LevelManager {
 
   readonly solids: Phaser.Physics.Arcade.StaticGroup;
   readonly oneways: Phaser.Physics.Arcade.StaticGroup;
+  readonly phaseABodies: Phaser.Physics.Arcade.StaticGroup;
+  readonly phaseBBodies: Phaser.Physics.Arcade.StaticGroup;
+  readonly lasers: PulseLaser[] = [];
+  readonly echoes: EchoGlitch[] = [];
+  readonly cipherKeys: CipherKey[] = [];
 
   goal?: Goal;
+  hasPhaseTiles = false;
 
-  private solidGrid = new Set<string>();
+  private activePhase: SignalPhase = 'cyan';
+  private phaseAImages: Phaser.GameObjects.Image[] = [];
+  private phaseBImages: Phaser.GameObjects.Image[] = [];
   private spawned: Phaser.GameObjects.GameObject[] = [];
 
   constructor(
@@ -48,12 +57,15 @@ export class LevelManager {
 
     this.solids = scene.physics.add.staticGroup();
     this.oneways = scene.physics.add.staticGroup();
+    this.phaseABodies = scene.physics.add.staticGroup();
+    this.phaseBBodies = scene.physics.add.staticGroup();
   }
 
   build(): void {
     this.buildTiles();
     this.buildBodies();
     this.spawnObjects();
+    this.applyPhase('cyan');
 
     this.scene.physics.world.setBounds(0, 0, this.widthPx, this.heightPx);
   }
@@ -63,11 +75,35 @@ export class LevelManager {
     return { x: tileCenter(tx, this.tileSize), y: tileCenter(ty, this.tileSize) };
   }
 
-  /** Is the tile under this world position solid? Used for ledge detection. */
+  /** Is the tile under this world position currently solid? */
   isSolidAt(px: number, py: number): boolean {
     const col = Math.floor(px / this.tileSize);
     const row = Math.floor(py / this.tileSize);
-    return this.solidGrid.has(`${col},${row}`);
+    return isPhaseTileSolid(this.kindAt(col, row), this.activePhase);
+  }
+
+  /** Switch active signal phase, toggling phase tile collisions and textures. */
+  applyPhase(phase: SignalPhase): void {
+    this.activePhase = phase;
+    const cyanSolid = phase === 'cyan';
+
+    for (const img of this.phaseAImages) {
+      img.setTexture(cyanSolid ? TEX.tilePhaseA : TEX.tilePhaseAGhost);
+      img.setAlpha(cyanSolid ? 1 : 0.7);
+    }
+    for (const img of this.phaseBImages) {
+      img.setTexture(!cyanSolid ? TEX.tilePhaseB : TEX.tilePhaseBGhost);
+      img.setAlpha(!cyanSolid ? 1 : 0.7);
+    }
+
+    for (const obj of this.phaseABodies.getChildren()) {
+      const body = (obj as Phaser.GameObjects.Rectangle).body as Phaser.Physics.Arcade.StaticBody | null;
+      if (body) body.enable = cyanSolid;
+    }
+    for (const obj of this.phaseBBodies.getChildren()) {
+      const body = (obj as Phaser.GameObjects.Rectangle).body as Phaser.Physics.Arcade.StaticBody | null;
+      if (body) body.enable = !cyanSolid;
+    }
   }
 
   private kindAt(x: number, y: number): TileKind | null {
@@ -78,6 +114,12 @@ export class LevelManager {
   }
 
   private buildTiles(): void {
+    const isCyberTheme =
+      this.def.theme === 'cyber' || this.def.theme === 'aurora' || this.def.theme === 'vault';
+    const topTex = isCyberTheme ? TEX.tileCyberTop : TEX.tileGrass;
+    const fillTex = isCyberTheme ? TEX.tileCyberFill : TEX.tileDirt;
+    const onewayTex = isCyberTheme ? TEX.tileCyberOneway : TEX.tileOneway;
+
     for (let y = 0; y < this.heightTiles; y++) {
       for (let x = 0; x < this.widthTiles; x++) {
         const kind = this.kindAt(x, y);
@@ -88,16 +130,27 @@ export class LevelManager {
 
         switch (kind) {
           case 'solid': {
-            this.solidGrid.add(`${x},${y}`);
             const exposedTop = this.kindAt(x, y - 1) !== 'solid';
             this.scene.add
-              .image(px, py, exposedTop ? TEX.tileGrass : TEX.tileDirt)
+              .image(px, py, exposedTop ? topTex : fillTex)
               .setDepth(DEPTH.tiles);
             break;
           }
           case 'oneway':
-            this.scene.add.image(px, py, TEX.tileOneway).setDepth(DEPTH.oneway);
+            this.scene.add.image(px, py, onewayTex).setDepth(DEPTH.oneway);
             break;
+          case 'phaseA': {
+            this.hasPhaseTiles = true;
+            const img = this.scene.add.image(px, py, TEX.tilePhaseA).setDepth(DEPTH.tiles + 1);
+            this.phaseAImages.push(img);
+            break;
+          }
+          case 'phaseB': {
+            this.hasPhaseTiles = true;
+            const img = this.scene.add.image(px, py, TEX.tilePhaseBGhost).setDepth(DEPTH.tiles + 1);
+            this.phaseBImages.push(img);
+            break;
+          }
           case 'spike':
             this.spawned.push(new Spikes(this.scene, px, py));
             break;
@@ -109,18 +162,21 @@ export class LevelManager {
     }
   }
 
-  /**
-   * One body per contiguous run of tiles, not one per tile. Fewer bodies means
-   * fewer collision checks and no "catching" on seams between tiles.
-   */
   private buildBodies(): void {
     for (let y = 0; y < this.heightTiles; y++) {
-      this.buildRunsInRow(y, 'solid', false);
-      this.buildRunsInRow(y, 'oneway', true);
+      this.buildRunsInRow(y, 'solid', this.solids, false);
+      this.buildRunsInRow(y, 'oneway', this.oneways, true);
+      this.buildRunsInRow(y, 'phaseA', this.phaseABodies, false);
+      this.buildRunsInRow(y, 'phaseB', this.phaseBBodies, false);
     }
   }
 
-  private buildRunsInRow(y: number, kind: TileKind, oneWay: boolean): void {
+  private buildRunsInRow(
+    y: number,
+    kind: TileKind,
+    targetGroup: Phaser.Physics.Arcade.StaticGroup,
+    oneWay: boolean,
+  ): void {
     let runStart = -1;
 
     const close = (endExclusive: number) => {
@@ -134,14 +190,11 @@ export class LevelManager {
       this.scene.physics.add.existing(rect, true);
       const body = rect.body as Phaser.Physics.Arcade.StaticBody;
       if (oneWay) {
-        // Only the top face collides: jump up through it, stand on top.
         body.checkCollision.down = false;
         body.checkCollision.left = false;
         body.checkCollision.right = false;
-        this.oneways.add(rect);
-      } else {
-        this.solids.add(rect);
       }
+      targetGroup.add(rect);
       runStart = -1;
     };
 
@@ -165,6 +218,9 @@ export class LevelManager {
       this.spawned.push(object);
 
       if (spec.type === 'goal') this.goal = object as Goal;
+      if (object instanceof PulseLaser) this.lasers.push(object);
+      if (object instanceof EchoGlitch) this.echoes.push(object);
+      if (object instanceof CipherKey) this.cipherKeys.push(object);
     }
   }
 }

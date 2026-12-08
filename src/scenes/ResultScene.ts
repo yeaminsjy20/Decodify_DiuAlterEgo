@@ -2,12 +2,21 @@ import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { bus } from '@/core/EventBus';
 import { getLevel, nextLevel } from '@/levels/worlds';
+import { audio } from '@/systems/AudioManager';
 import { gameState } from '@/systems/GameState';
 import { save } from '@/systems/SaveManager';
 import { Button } from '@/ui/Button';
-import type { RunResult } from '@/types';
+import { formatTimeMs } from '@/utils/phase';
+import type { RankGrade, RunResult } from '@/types';
 
-/** End-of-level / game-over screen. */
+const RANK_COLORS: Record<RankGrade, string> = {
+  S: '#fde047',
+  A: '#34d399',
+  B: '#38bdf8',
+  C: '#cbd5e1',
+};
+
+/** End-of-level / game-over screen with Speedrun Time, Rank Medal, and AI provenance badge. */
 export class ResultScene extends Phaser.Scene {
   private result!: RunResult;
 
@@ -19,64 +28,99 @@ export class ResultScene extends Phaser.Scene {
     this.result = data;
     const complete = data.outcome === 'complete';
     const level = getLevel(data.levelId);
-    const next = nextLevel(data.levelId);
+    const next = data.aiGenerated ? undefined : nextLevel(data.levelId);
     const best = save.bestFor(data.levelId);
 
     this.add
-      .rectangle(0, 0, GAME.WIDTH, GAME.HEIGHT, complete ? 0x10251c : 0x26141a, 0.92)
+      .rectangle(0, 0, GAME.WIDTH, GAME.HEIGHT, complete ? 0x0b1f1c : 0x241019, 0.94)
       .setOrigin(0)
       .setDepth(DEPTH.background);
 
     this.add
-      .text(GAME.WIDTH / 2, 118, complete ? 'LEVEL COMPLETE' : 'GAME OVER', {
+      .text(GAME.WIDTH / 2, 86, complete ? 'LEVEL COMPLETE' : 'SIGNAL LOST', {
         fontFamily: GAME.FONT,
-        fontSize: '54px',
+        fontSize: '50px',
         fontStyle: 'bold',
-        color: complete ? '#b7f0c8' : '#ffb4b4',
-        stroke: '#0b1220',
+        color: complete ? '#6ee7b7' : '#fda4af',
+        stroke: '#08121f',
         strokeThickness: 8,
       })
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
 
+    const subtitle = data.aiGenerated
+      ? `${level?.name ?? data.levelId}  ·  ${data.aiSource === 'live' ? 'AI FORGE (LIVE LLM)' : 'AI FORGE (OFFLINE FALLBACK)'}`
+      : (level?.name ?? data.levelId);
+
     this.add
-      .text(GAME.WIDTH / 2, 172, level?.name ?? data.levelId, {
-        fontFamily: GAME.FONT,
-        fontSize: '20px',
-        color: '#eaf3ff',
+      .text(GAME.WIDTH / 2, 138, subtitle, {
+        fontFamily: GAME.MONO,
+        fontSize: '15px',
+        color: '#bae6fd',
       })
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
 
+    if (complete && data.rank) {
+      this.add
+        .text(GAME.WIDTH / 2 + 230, 232, data.rank, {
+          fontFamily: GAME.FONT,
+          fontSize: '84px',
+          fontStyle: 'bold',
+          color: RANK_COLORS[data.rank],
+          stroke: '#08121f',
+          strokeThickness: 10,
+        })
+        .setOrigin(0.5)
+        .setDepth(DEPTH.overlay);
+
+      this.add
+        .text(GAME.WIDTH / 2 + 230, 286, 'RANK MEDAL', {
+          fontFamily: GAME.MONO,
+          fontSize: '11px',
+          color: '#cbd5e1',
+        })
+        .setOrigin(0.5)
+        .setDepth(DEPTH.overlay);
+    }
+
+    const timeLabel = data.timeMs !== undefined ? formatTimeMs(data.timeMs) : '--:--.-';
     const lines = complete
       ? [
-          `Coins collected   ${data.coins}`,
-          `Score             ${data.score}`,
-          `Lives remaining   ${data.lives}`,
+          `Clear Time        ${timeLabel}`,
+          `Deaths            ${data.deaths ?? 0}`,
+          `Coins / Shards    ${data.coins}`,
+          `Total Score       ${data.score}`,
+          `Lives Remaining   ${data.lives}`,
         ]
-      : [`Coins collected   ${data.coins}`, `Score             ${data.score}`];
+      : [
+          `Time Elapsed      ${timeLabel}`,
+          `Coins / Shards    ${data.coins}`,
+          `Score             ${data.score}`,
+        ];
 
     this.add
-      .text(GAME.WIDTH / 2, 236, lines.join('\n'), {
+      .text(GAME.WIDTH / 2 - (complete && data.rank ? 50 : 0), 178, lines.join('\n'), {
         fontFamily: GAME.MONO,
-        fontSize: '17px',
+        fontSize: '16px',
         color: '#dbe7ff',
-        align: 'center',
-        lineSpacing: 8,
+        align: 'left',
+        lineSpacing: 7,
       })
       .setOrigin(0.5, 0)
       .setDepth(DEPTH.overlay);
 
     if (complete && best) {
+      const bestTimeStr = best.bestTimeMs !== undefined ? `  ·  best ${formatTimeMs(best.bestTimeMs)}` : '';
       this.add
         .text(
           GAME.WIDTH / 2,
-          316,
-          `best on this level   ${best.coins} coins  ·  ${best.score} pts`,
+          328,
+          `personal best: ${best.coins} coins  ·  ${best.score} pts${bestTimeStr}`,
           {
             fontFamily: GAME.MONO,
-            fontSize: '13px',
-            color: '#9fb4cc',
+            fontSize: '12px',
+            color: '#94a3b8',
           },
         )
         .setOrigin(0.5)
@@ -86,21 +130,29 @@ export class ResultScene extends Phaser.Scene {
     if (complete && next) {
       new Button(this, GAME.WIDTH / 2, 392, `Next: ${next.name}`, {
         primary: true,
+        width: 270,
         onClick: () => this.startNext(next.id),
       });
-      new Button(this, GAME.WIDTH / 2, 452, 'Retry this level', { onClick: () => this.retry() });
+      new Button(this, GAME.WIDTH / 2, 452, 'Retry this level', {
+        width: 270,
+        onClick: () => this.retry(),
+      });
     } else {
       new Button(this, GAME.WIDTH / 2, 392, complete ? 'Back to level select' : 'Try again', {
         primary: !complete,
+        width: 270,
         onClick: () => (complete ? this.toSelect() : this.retry()),
       });
-      new Button(this, GAME.WIDTH / 2, 452, 'Level select', { onClick: () => this.toSelect() });
+      new Button(this, GAME.WIDTH / 2, 452, 'Level select', {
+        width: 270,
+        onClick: () => this.toSelect(),
+      });
     }
 
     this.add
       .text(
         GAME.WIDTH / 2,
-        GAME.HEIGHT - 26,
+        GAME.HEIGHT - 24,
         complete && next
           ? 'ENTER  next      R  retry      ESC  level select'
           : 'ENTER / ESC  level select      R  retry',
@@ -118,16 +170,19 @@ export class ResultScene extends Phaser.Scene {
   }
 
   private startNext(levelId: string): void {
-    gameState.startLevel(levelId);
+    audio.playUiClick();
+    gameState.startLevel(levelId, true);
     this.scene.start(SCENES.GAME, { levelId });
   }
 
   private retry(): void {
+    audio.playUiClick();
     gameState.startRun(this.result.levelId);
     this.scene.start(SCENES.GAME, { levelId: this.result.levelId });
   }
 
   private toSelect(): void {
+    audio.playUiClick();
     bus.emit('toast', { text: '' });
     gameState.reset();
     this.scene.start(SCENES.LEVEL_SELECT);

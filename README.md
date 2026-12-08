@@ -1,126 +1,113 @@
-# Decodify: Decode December Online Preliminary Starter
+# Decodify — Signal-Shift Cyber Platformer
 
-Decodify is a 2D Phaser 3 + TypeScript platformer starter kit for the **Decode December: Online Preliminary Hackathon** (5 hours, top 50 teams qualify for the Onsite Final).
+**Decodify** is an expanded 2D Phaser 3 + TypeScript platformer built for the **Decode December: Online Preliminary Hackathon**. It expands the 2-level starter into a cohesive 6-stage campaign featuring **Phase-Decode Shifting**, **Signal Dash**, **Relay Nodes**, **Telegraphed Pulse Lasers**, **Cipher Key Gates**, **Sentinel Drones**, procedural Web Audio synthesis, speedrun medals, Assist Mode, and two runtime AI systems with deterministic offline fallbacks.
 
-Two levels, three lives, coins, stompable enemies, springs, moving platforms, NPCs with dialogue, a level validator, and a live physics tuning panel already work out of the box. Every feature is either JSON data or a small module you can extend.
+---
 
-## Prerequisites and quickstart
+## Quick Start
 
-Install **Node 22.12+ LTS** before the hackathon starts (`node -v` to verify).
+Requires **Node.js 22.12+ LTS** (`node -v`).
 
 ```bash
 npm install
 npm run dev
 ```
 
-On Windows PowerShell, if `npm` fails with a script execution policy error, run `npm.cmd` (or use Command Prompt or Git Bash). Open the printed URL, press Enter twice, and play.
+*(On Windows PowerShell, use `npm.cmd install`, `npm.cmd run dev`, and `npm.cmd run check` if script execution policy blocks `npm`.)*
 
-## Keep the name
+Open the Vite URL, press **Enter** twice to launch `1-1`, or press **`U`** on Level Select to immediately unlock all 6 stages (Judge Shortcut).
 
-The game must remain named **Decodify** across the title screen, browser tab (`index.html`), this README heading, and `package.json`. Change the levels, hero, story, mechanics, art, and audio, but keep the name so judging compares every team against the same baseline.
+---
+
+## Added Levels (World 1 + World 2: Signal Sector)
+
+| ID | Stage Name | Theme | Highlights |
+| :---: | :--- | :---: | :--- |
+| `1-1` | First Steps | `meadow` | Starter stage (preserved & playable end-to-end) |
+| `1-2` | The Toolkit | `dusk` | Starter stage with springs, moving platform & reactive NPC |
+| `2-1` | **Frequency Lab** | `cyber` | Introduces **Phase-Decode Shift** (`C`/`A` Cyan & Amber tiles), Checkpoint, secret Data Shards, Sentinel Drone |
+| `2-2` | **Relay Spire** | `aurora` | Introduces **Signal Dash** + **Relay Nodes** aerial chains, vertical spire climb, Sentinel Drone stomps |
+| `2-3` | **Firewall Vault** | `vault` | Combines **Phase-Locked Pulse Lasers**, Moving Platforms, **`K-E-Y` Cipher Letters**, and a sealed **Firewall Gate** |
+| `2-4` | **Core Decryption** | `vault` | Climactic finale: outrun your **Echo Glitch** clone and spell **`D-E-C-O-D-E`** across 6 Cipher Letters to shatter the Core Gate |
+| `ai-*` | **AI Cipher Forge** | `cyber`/`aurora`/`vault` | Runtime-generated bonus stages via `G` on Level Select (live `/v1` LLM or seeded algorithmic fallback) |
+
+---
+
+## Original Mechanics & Custom Entities
+
+All mechanics and entities are original builds (not copied from `docs/CHALLENGES.md`):
+
+- **Phase-Decode Shift (`SHIFT` or `E`):** Flips the world between **CYAN (`phaseA`)** and **AMBER (`phaseB`)** frequencies. Inactive phase tiles display as dashed holographic wireframes so jumps are readable before toggling, with an anti-crush safety lift and distinct harmonic synth chords.
+- **Signal Dash (`X` / `K` / `J`) & Signal Relay Nodes (`relay.node`):** Directional air-dash with glowing afterimages and micro-hitstop. Recharges on landing, touching floating Relay crystals, or stomping enemies. Dashing through enemies defeats them!
+- **Telegraphed Pulse Lasers (`hazard.laser`):** Cycle `IDLE → TELEGRAPH → ACTIVE` and optionally lock to `cyan` or `amber` phase so players can phase-shift safely through them.
+- **Echo Glitch (`enemy.echo`):** A corrupted neon-magenta clone that records your exact trajectory via `EchoTrailBuffer` and replays your movements 2.7 seconds behind you in the finale — standing still or backtracking lets your past catch up! (Pauseable in Assist Mode.)
+- **Cipher Letters (`D-E-C-O-D-E` / `K-E-Y`) & Locked Firewall Gates (`cipher.key`, `cipher.gate`):** Glowing holographic letter fragments that light up live HUD slots (`[ D E C O D E ]`) and persist across Checkpoint syncs before shattering the wall-sealed Vault Gate.
+- **Neon Cyber Visual Overhaul:** Custom **Decoder Bot** hero with phase-reactive glow, dark metallic circuit-board tiles for World 2 themes (`cyber`, `aurora`, `vault`), RGB glitching `DECODIFY` title logo, and toggleable **CRT scanlines** in Pause.
+- **Checkpoints (`checkpoint`):** Mid-level sync beacons that lock in your respawn point *and* collected Cipher Letters across deaths (cleared by full restart `R`).
+- **Sentinel Drones (`enemy.drone`):** Hovering sine-wave patrol enemies worth `200 pts` that recharge Signal Dash on stomp.
+- **Data Shards (`shard`):** High-value `50 pts` collectibles hidden on upper skill paths.
+- **Speedrun Timer, Rank Medals (`S`/`A`/`B`/`C`) & Assist Mode:** Live timer in HUD, persisted best time & rank medal in `SaveManager`, plus Pause menu toggles for **80% Slow-Mo**, **Infinite Dash**, and **Audio Mute (`M`)**.
+
+---
 
 ## Controls
 
 | Action | Keys |
 | :--- | :--- |
-| Move | `A` / `D` or Left / Right |
-| Jump | `Space`, `W`, `Z`, or Up |
-| Pause | `Esc` or `P` |
-| Restart level | `R` |
-| Unlock all levels (Level Select) | `U` |
-| Tuning panel | `~` (backtick) |
-| Erase saved progress | `R` twice on the title screen |
+| Move | `A` / `D` or `←` / `→` |
+| Jump | `Space`, `W`, `Z`, or `↑` |
+| **Phase-Decode Shift (Cyan ↔ Amber)** | `Shift` or `E` |
+| **Signal Dash** | `X`, `K`, or `J` |
+| **AI Glitch Oracle Adaptive Hint** | `H` |
+| **Toggle Procedural Synth Audio** | `M` |
+| **AI Cipher Forge (on Level Select)** | `G` (`Tab` cycles preset: Phase / Dash / Vault) |
+| Pause / Assist Mode | `Esc` or `P` (`Q` to quit from Pause) |
+| Restart level (clears checkpoint) | `R` (press twice on Title to erase save) |
+| **Judge Shortcut: Unlock All Levels** | `U` (on Level Select) |
+| Live Physics Tuning Panel | `` ~ `` / `` ` `` |
 
-Touch devices get on-screen controls automatically. The base game ships silent on purpose; adding sound and music is [Challenge 11](docs/CHALLENGES.md#challenge-11--give-it-a-voice).
+---
 
-## Hackathon rules and judging
+## Optional AI Track (+15% Bonus) & Offline Fallback Proof
 
-- **Time and cutoff:** 5 hours. The top 50 teams qualify for the Onsite Final.
-- **AI coding assistants:** Cursor, Copilot, Claude, Codex, and similar tools are allowed. Test and understand every change you submit.
-- **Originality rule:** Copying tutorial examples from [docs/CHALLENGES.md](docs/CHALLENGES.md) (`Bouncer`, `Gem`, `npc.keeper`) unchanged only meets the minimum `R3`/`R4` baseline. High Creativity scores require original mechanics, enemies, level design, or visual identity.
-- **Deliverables:** Your GitHub repository (or project folder), a **2 to 5 minute demo or explanatory video** showing your changes and gameplay, and a short change summary in your README (plus offline AI proof if you implement the AI track; a live URL is optional).
+Built on `src/ai/client.ts` (OpenAI-compatible `/v1` endpoint via Vite `/llm/v1` proxy; **zero hardcoded keys**):
 
-### Scoring rubric (100% Base + Up to 15% Bonus)
+1. **AI Glitch Oracle (`src/ai/oracle.ts` + `src/ai/telemetry.ts`):**
+   - Tracks real-time run telemetry (death causes: `laser`, `fall`, `spike`, `enemy`; phase flips; dashes; coins; elapsed time).
+   - **Dynamic NPC Dialogue:** Rewrites NPC lines asynchronously via `askLines()` on level entry (guarded by `npc.active`).
+   - **On-Demand Adaptive Hints (`H`):** Calls `askJson()` for a schema-validated `{ tactic, hint }` coaching tip without blocking gameplay.
+   - **Offline Behavior:** When the AI server is offline or times out, switches cleanly to deterministic telemetry-aware hints and reactive NPC dialogue — displaying `AI: FALLBACK [H]` in the HUD so offline fallback is visibly proven with zero lag or crashes.
 
-| Criterion | Weight | What judges look for |
-| :--- | :---: | :--- |
-| Gameplay and Fun | 30% | Playable, readable, fair progression, enjoyable for a first-time player |
-| Technical Execution | 25% | Clean data-driven code, zero console errors, passes `npm run check` |
-| Creativity and Identity | 25% | Original mechanics, enemies, level ideas, art, or theme |
-| Craft and Polish | 20% | Controls, visual readability, juice, feedback, audio |
-| AI Integration (Optional Bonus) | Up to +15% | Runtime AI feature (dialogue, levels, cast) with graceful offline fallback |
+2. **AI Cipher Forge (`src/ai/cipherForge.ts`):**
+   - Accessible directly from Level Select via **`G`** (or the **FORGE [G]** button) with 3 selectable presets (`PHASE LAB`, `DASH GAUNTLET`, `FIREWALL VAULT`).
+   - Requests a `LevelDef` JSON via `askJson()`, runs a deterministic sanitizer/auto-repairer (`sanitizeGeneratedLevel`), validates with `validateLevel()` (retrying once with validator errors if needed), registers via `registerLevel()`, and launches immediately.
+   - **Offline Behavior:** When offline, seamlessly generates a varied, seeded algorithmic procedural stage (`generateFallbackLevel`) that always passes `validateLevel()` with 0 errors.
 
-A strong non-AI game competes at full 100% weight. If you add AI, the game must still boot and finish with the AI gateway switched off.
+### Testing with a Live AI Endpoint (Local Dev)
+Copy `.env.example` to `.env.local` (never committed) and point `FREELLMAPI_URL` at FreeLLMAPI (`http://localhost:3001`) or any OpenAI-compatible `/v1` server, then run `npm run dev`. Stop the server anytime to verify instant offline fallback.
 
-## What is in the box
+---
 
-- **1-1 "First Steps"** and **1-2 "The Toolkit"**, plus `_template.json` for new levels.
-- **Procedural canvas art** in `src/core/textures.ts`, plus ready-to-load PNG examples in `public/assets/`.
-- **Live tuning panel** (`~`) to adjust gravity, jump height, and acceleration during play.
-- **Level validator** (`npm run validate`) checking ragged maps, unknown legend characters, spawns inside walls, and missing goals.
-- **Unit and E2E tests** via Vitest and Playwright (`tests/`).
-- **Optional AI seam** in `src/ai/client.ts` (`ask`, `askJson`, `askLines`, `25 s` timeout) wired through Vite's `/llm` dev proxy for FreeLLMAPI or any OpenAI-compatible `/v1` endpoint. Read [docs/AI.md](docs/AI.md) before using it.
+## Verification & Unit Tests
 
-## Project map
+Run the full pre-submission gate:
 
-```text
-src/
-  main.ts                 Phaser config + scene list
-  types.ts                shared, Phaser-free data types
-  ai/client.ts            optional OpenAI-compatible client (unused by default)
-  config/                 game size, depth, physics tuning, themes
-  core/                   event bus, entity registry, procedural art, animations
-  content/                hero spec + custom entity registrations
-  data/legend.ts          map character -> tile kind rules
-  entities/               Player, Enemy, Walker, Coin, Npc, Goal, MovingPlatform
-  levels/                 worlds.ts + world1/*.json
-  scenes/                 Boot, Title, LevelSelect, Game, HUD, Pause, Result
-  systems/                input, save, run state, level builder
-  ui/                     Button, TuningPanel, TouchControls
-  utils/                  math, level validation
-public/
-  assets/                 custom character PNGs
-  audio/                  optional sound files (Challenge 11)
-scripts/
-  validate-levels.ts      level JSON validator
-  verify-submission.ts    one-command pre-submission check (npm run check)
-docs/                     CHALLENGES.md, CHARACTERS.md, AI.md, EXTENDING.md, LEVEL_FORMAT.md, TUNING.md, ASSETS.md, Decodify_Problem_Statement.pdf
+```bash
+npm run check
 ```
 
-## Common tasks
+Verifies:
+- `Decodify` identity preserved (`package.json`, `index.html`, `README.md`, `BootScene.ts`)
+- Zero hardcoded API keys in `src/`
+- All 6 campaign levels pass `npm run validate` with **0 errors, 0 warnings**
+- Strict TypeScript check (`tsc --noEmit`)
+- **9 Vitest unit test suites (41 tests)** covering math, entity registry, level validation, save manager + medals, phase shift logic, Echo Glitch ring-buffer replay, telemetry/offline oracle, AI Cipher Forge sanitizer & procedural generator, and full campaign validation
+- Production bundle (`npm run build` → `dist/`)
 
-| I want to... | Do this |
-| :--- | :--- |
-| Draw a character | Put art in `public/assets/`, load in `PreloadScene`, point a texture key at it |
-| Change the hero's look | Draw a 256x32 sheet and point `PLAYER_SPEC.texture` at it |
-| Change how the hero moves | Subclass `Player` and return it from `createPlayer` |
-| Add an NPC | Add `"type": "npc.keeper"` in level JSON, or register a type in `src/content/index.ts` |
-| Add an enemy | Copy `Walker`, change `tick()`, register in `src/content/index.ts` |
-| Add a level | Copy `_template.json`, import and add it in `src/levels/worlds.ts` |
-| Change physics feel | Press `~` and tune live, then copy values into `src/config/physics.ts` |
-| Add sound | Follow [CHALLENGES.md](docs/CHALLENGES.md#challenge-11--give-it-a-voice) |
-| Add runtime AI (Bonus) | Follow [docs/AI.md](docs/AI.md) |
+---
 
-## Scripts and submission check
+## Assets & Credits
 
-Run `npm run check` before submitting. It verifies that the `Decodify` name is intact, checks `src/` for hardcoded API keys, and runs `validate`, `typecheck`, `test`, and `build`.
-
-| Command | What it does |
-| :--- | :--- |
-| `npm run dev` | Start Vite dev server with hot reload |
-| `npm run check` | Run Decodify identity check, secret scan, `validate`, `typecheck`, `test`, and `build` |
-| `npm run build` | Type-check and build static files into `dist/` |
-| `npm run preview` | Serve the production build locally |
-| `npm run typecheck` | Run `tsc --noEmit` |
-| `npm test` | Run Vitest unit tests |
-| `npm run test:e2e` | Run Playwright smoke test (`npx playwright install chromium` once) |
-| `npm run validate` | Validate every level JSON |
-| `npm run format` | Run Prettier across the project |
-
-## Deploying (optional)
-
-`vite.config.ts` sets `base: './'`, so `dist/` works on Vercel, Netlify, or GitHub Pages. Never commit `.env.local` or put real provider keys in `VITE_` variables.
-
-## Note for organizers and judges
-
-Read [docs/Decodify_Problem_Statement.pdf](docs/Decodify_Problem_Statement.pdf) and [docs/CHALLENGES.md](docs/CHALLENGES.md) before kickoff. On Level Select, press **`U`** to unlock every level in a team's build immediately so you can reach custom levels in seconds.
+- **Visuals:** 100% original procedural HTML5 Canvas sprites & Phaser Graphics parallax backgrounds generated at runtime in `src/core/textures.ts` and `src/core/background.ts` (zero external licensed art dependencies).
+- **Audio:** 100% original procedural Web Audio API synthesizer (`src/systems/AudioManager.ts`) requiring zero external audio files.
+- **Starter Base:** Built on the official `Forkship/Decodify_Starter` (Phaser 3.90 + Vite 8 + TypeScript 5.9).

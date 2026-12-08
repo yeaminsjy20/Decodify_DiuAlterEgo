@@ -1,4 +1,5 @@
 import { SAVE_KEY } from '@/config/game';
+import type { RankGrade } from '@/types';
 
 /** Minimal storage interface so the save system is testable in Node. */
 export interface StorageLike {
@@ -10,6 +11,8 @@ export interface StorageLike {
 export interface BestEntry {
   coins: number;
   score: number;
+  bestTimeMs?: number;
+  rank?: RankGrade;
 }
 
 export interface SaveData {
@@ -21,6 +24,13 @@ export interface SaveData {
 }
 
 const DEFAULT_UNLOCKED = ['1-1'];
+const RANK_ORDER: Record<RankGrade, number> = { C: 1, B: 2, A: 3, S: 4 };
+
+function betterRank(a?: RankGrade, b?: RankGrade): RankGrade | undefined {
+  if (!a) return b;
+  if (!b) return a;
+  return RANK_ORDER[a] >= RANK_ORDER[b] ? a : b;
+}
 
 function defaultSave(): SaveData {
   return { version: 1, unlocked: [...DEFAULT_UNLOCKED], best: {} };
@@ -36,12 +46,6 @@ function detectStorage(): StorageLike | null {
   }
 }
 
-/**
- * Progress persistence. Deliberately boring: one JSON blob, one version field.
- *
- * If you add fields later, bump `version` and extend `migrate()` so old saves
- * keep working instead of silently resetting a participant's progress.
- */
 export class SaveManager {
   private data: SaveData;
 
@@ -117,10 +121,21 @@ export class SaveManager {
 
   recordBest(levelId: string, entry: BestEntry): void {
     const previous = this.data.best[levelId];
-    this.data.best[levelId] = {
+    const next: BestEntry = {
       coins: Math.max(previous?.coins ?? 0, entry.coins),
       score: Math.max(previous?.score ?? 0, entry.score),
     };
+
+    const bestTime =
+      previous?.bestTimeMs !== undefined && entry.bestTimeMs !== undefined
+        ? Math.min(previous.bestTimeMs, entry.bestTimeMs)
+        : (entry.bestTimeMs ?? previous?.bestTimeMs);
+    if (bestTime !== undefined) next.bestTimeMs = bestTime;
+
+    const rank = betterRank(previous?.rank, entry.rank);
+    if (rank !== undefined) next.rank = rank;
+
+    this.data.best[levelId] = next;
     this.persist();
   }
 

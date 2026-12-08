@@ -1,22 +1,23 @@
 import { registerEntity } from '@/core/Registry';
+import { Checkpoint } from '@/entities/Checkpoint';
+import { CipherGate } from '@/entities/CipherGate';
+import { CipherKey } from '@/entities/CipherKey';
 import { Coin } from '@/entities/Coin';
+import { DataShard } from '@/entities/DataShard';
+import { EchoGlitch } from '@/entities/EchoGlitch';
 import { Goal } from '@/entities/Goal';
 import { MovingPlatform } from '@/entities/MovingPlatform';
 import { Npc } from '@/entities/Npc';
+import { PulseLaser } from '@/entities/PulseLaser';
+import { RelayNode } from '@/entities/RelayNode';
+import { SentinelDrone } from '@/entities/enemies/SentinelDrone';
 import { Walker } from '@/entities/enemies/Walker';
+import type { SignalPhase } from '@/types';
 
 /**
- * ┌──────────────────────────────────────────────────────────────────┐
- * │  YOUR GAME LIVES HERE                                            │
- * └──────────────────────────────────────────────────────────────────┘
- *
  * Every object in a level JSON is created by a factory registered below.
- * `"type": "coin"` in JSON -> the coin factory -> `new Coin(...)`.
- *
- * The built-ins are registered first. Add your own in the PARTICIPANT ZONE.
- *
- * The factory receives pixel coordinates (the level loader has already
- * converted the tile position for you).
+ * Built-ins stay intact; custom Decodify Signal-Shift entities are registered
+ * cleanly in the participant zone.
  */
 
 /* ------------------------------------------------------------ built-ins */
@@ -39,47 +40,71 @@ registerEntity('npc.keeper', (scene, spec) => {
   return new Npc(scene, spec.x, spec.y, {
     name: String(spec.name ?? 'Keeper'),
     lines: Array.isArray(spec.lines) ? spec.lines.map(String) : [],
-    // Optional: `"texture": "npc-smith"` in level JSON after preloading
-    // `assets/npc-smith.png`. See docs/CHARACTERS.md.
     texture: typeof spec.texture === 'string' ? spec.texture : undefined,
   });
 });
 
 /* ------------------------------------------------- PARTICIPANT ZONE ___ */
 
-// TODO(workshop): register your NPC here (challenge 1).
-// TODO(workshop): register your enemy here (challenge 2).
-// TODO(workshop): register your collectible here (challenge 6).
-//
-// One line each. The walkthroughs are in docs/CHALLENGES.md.
-//
-// Pattern:
-//   import { MyThing } from '@/entities/MyThing';
-//   registerEntity('my.thing', (scene, spec) => new MyThing(scene, spec.x, spec.y));
+/** Signal Relay Node: recharges Signal Dash mid-air. */
+registerEntity('relay.node', (scene, spec) => new RelayNode(scene, spec.x, spec.y));
 
-/**
- * A second NPC type. Copy this pattern for your own characters.
- *
- *   import { Npc } from '@/entities/Npc';
- *
- *   registerEntity('npc.smith', (scene, spec) =>
- *     new Npc(scene, spec.x, spec.y, {
- *       name: 'Smith',
- *       lines: ['I fix things.', 'Mostly things I broke.'],
- *     }),
- *   );
- *
- * Then in any level JSON:
- *
- *   { "type": "npc.smith", "x": 12, "y": 13 }
- */
+/** Rare Data Shard collectible (50 pts) for skill/secret routes. */
+registerEntity('shard', (scene, spec) => new DataShard(scene, spec.x, spec.y));
 
-/**
- * Your first enemy. Copy `Walker` (src/entities/enemies/Walker.ts) to a new
- * file, change how it moves, then register it here.
- *
- *   import { MySlime } from '@/entities/enemies/MySlime';
- *   registerEntity('enemy.slime', (scene, spec) => new MySlime(scene, spec.x, spec.y));
- */
+/** Mid-level Checkpoint Sync Beacon. */
+registerEntity('checkpoint', (scene, spec) => new Checkpoint(scene, spec.x, spec.y));
 
-// Nothing else needed: importing this file runs the registrations.
+/** Cipher Key / D-E-C-O-D-E Letter fragment for unlocking Cipher Gates. */
+registerEntity('cipher.key', (scene, spec) => {
+  const letter = typeof spec.letter === 'string' ? spec.letter : undefined;
+  return new CipherKey(scene, spec.x, spec.y, letter);
+});
+
+/** Echo Glitch: corrupted magenta clone that replays the player's path behind them. */
+registerEntity('enemy.echo', (scene, spec) => {
+  return new EchoGlitch(scene, spec.x, spec.y, {
+    delayMs: spec.delayMs !== undefined ? Number(spec.delayMs) : undefined,
+  });
+});
+
+/** Locked Firewall Gate requiring `keys` Cipher Keys. */
+registerEntity('cipher.gate', (scene, spec) => {
+  const required = Number(spec.keys ?? 1);
+  return new CipherGate(scene, spec.x, spec.y, required);
+});
+
+/** Telegraphed Pulse Laser (optionally phase-locked to cyan or amber). */
+registerEntity('hazard.laser', (scene, spec) => {
+  const phase =
+    spec.phase === 'cyan' || spec.phase === 'amber' ? (spec.phase as SignalPhase) : undefined;
+  const orientation = spec.orientation === 'horizontal' ? 'horizontal' : 'vertical';
+  return new PulseLaser(scene, spec.x, spec.y, {
+    length: Number(spec.length ?? 4),
+    orientation,
+    offMs: spec.offMs !== undefined ? Number(spec.offMs) : undefined,
+    warnMs: spec.warnMs !== undefined ? Number(spec.warnMs) : undefined,
+    onMs: spec.onMs !== undefined ? Number(spec.onMs) : undefined,
+    offsetMs: spec.offsetMs !== undefined ? Number(spec.offsetMs) : undefined,
+    phase,
+  });
+});
+
+/** Hovering Sentinel Drone enemy (200 pts + dash refill on stomp). */
+registerEntity('enemy.drone', (scene, spec) => {
+  return new SentinelDrone(scene, spec.x, spec.y, {
+    range: spec.range !== undefined ? Number(spec.range) : undefined,
+    speed: spec.speed !== undefined ? Number(spec.speed) : undefined,
+  });
+});
+
+/** Cyber Oracle NPC variant (powered by AI dynamic dialogue + offline fallback). */
+registerEntity('npc.oracle', (scene, spec) => {
+  return new Npc(scene, spec.x, spec.y, {
+    name: String(spec.name ?? 'Oracle'),
+    lines: Array.isArray(spec.lines)
+      ? spec.lines.map(String)
+      : ['Signal link established.', 'Press SHIFT to flip Cyan & Amber tiles.', 'Press X to Signal Dash!'],
+    texture: typeof spec.texture === 'string' ? spec.texture : undefined,
+  });
+});

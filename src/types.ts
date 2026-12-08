@@ -6,7 +6,16 @@
  */
 
 /** The kinds of tile the level loader understands. */
-export type TileKind = 'solid' | 'oneway' | 'spike' | 'spring';
+export type TileKind = 'solid' | 'oneway' | 'spike' | 'spring' | 'phaseA' | 'phaseB';
+
+/** Active signal frequency for Phase-Decode Shift mechanics. */
+export type SignalPhase = 'cyan' | 'amber';
+
+/** Speedrun / performance medal grade. */
+export type RankGrade = 'S' | 'A' | 'B' | 'C';
+
+/** AI connection state surfaced in the HUD so judges see live vs fallback clearly. */
+export type AiStatus = 'ready' | 'thinking' | 'live' | 'offline';
 
 /** A point in **tile** units (fractional values are allowed). */
 export interface TilePoint {
@@ -49,7 +58,7 @@ export interface LevelDef {
   hint?: string;
 }
 
-export type ThemeName = 'meadow' | 'cave' | 'dusk';
+export type ThemeName = 'meadow' | 'cave' | 'dusk' | 'cyber' | 'aurora' | 'vault';
 
 /** Theme colours + which tile textures to draw. */
 export interface Theme {
@@ -65,6 +74,16 @@ export interface GameEvents {
   'coins:changed': { coins: number };
   'lives:changed': { lives: number };
   'score:changed': { score: number };
+  'phase:changed': { phase: SignalPhase };
+  'dash:changed': { ready: boolean };
+  'keys:changed': {
+    collected: number;
+    required: number;
+    letters?: string[];
+    collectedMask?: boolean[];
+  };
+  'timer:tick': { elapsedMs: number };
+  'ai:status': { status: AiStatus; detail?: string };
   'level:started': {
     levelId: string;
     name: string;
@@ -73,7 +92,14 @@ export interface GameEvents {
     coins: number;
     score: number;
   };
-  'level:complete': { levelId: string; coins: number; score: number; lives: number };
+  'level:complete': {
+    levelId: string;
+    coins: number;
+    score: number;
+    lives: number;
+    timeMs?: number;
+    rank?: RankGrade;
+  };
   'game:over': { levelId: string; coins: number; score: number };
   toast: { text: string };
   'tuning:changed': { key: string; value: number };
@@ -86,4 +112,9 @@ export interface RunResult {
   coins: number;
   score: number;
   lives: number;
+  timeMs?: number;
+  deaths?: number;
+  rank?: RankGrade;
+  aiGenerated?: boolean;
+  aiSource?: 'live' | 'fallback';
 }

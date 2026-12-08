@@ -16,8 +16,16 @@ import { seededRandom } from '@/utils/math';
 export const TEX = {
   hero: 'hero',
   walker: 'walker',
+  drone: 'drone',
   npc: 'npc',
   coin: 'coin',
+  shard: 'shard',
+  relay: 'relay',
+  checkpoint: 'checkpoint',
+  checkpointActive: 'checkpoint-active',
+  cipherKey: 'cipher-key',
+  cipherGate: 'cipher-gate',
+  laserEmitter: 'laser-emitter',
   goal: 'goal',
   spring: 'spring',
   spike: 'spike',
@@ -26,6 +34,14 @@ export const TEX = {
   tileGrass: 'tile-grass',
   tileDirt: 'tile-dirt',
   tileOneway: 'tile-oneway',
+  tileCyberTop: 'tile-cyber-top',
+  tileCyberFill: 'tile-cyber-fill',
+  tileCyberOneway: 'tile-cyber-oneway',
+  tilePhaseA: 'tile-phase-a',
+  tilePhaseAGhost: 'tile-phase-a-ghost',
+  tilePhaseB: 'tile-phase-b',
+  tilePhaseBGhost: 'tile-phase-b-ghost',
+  scanlines: 'crt-scanlines',
 } as const;
 
 /** The hero sheet is 8 frames of 32×32, laid out left to right. */
@@ -311,11 +327,12 @@ function drawWalker(ctx: Ctx): void {
 }
 
 function drawHero(ctx: Ctx): void {
-  const ink = '#241a12';
-  const body = '#f7a83c';
-  const bodyDark = '#d9842a';
-  const scarf = '#ef476f';
-  const shoe = '#2c2f3a';
+  const chassis = '#1e293b';
+  const chassisLight = '#334155';
+  const visorBg = '#04121f';
+  const visorGlow = '#22d3ee';
+  const scarf = '#f43f5e';
+  const boot = '#0f172a';
 
   const drawFrame = (index: number) => {
     const ox = index * HERO_FRAME_SIZE;
@@ -340,13 +357,11 @@ function drawHero(ctx: Ctx): void {
       footA = 26 - lift;
       footB = 26 - (1 - lift);
     } else if (index === 5) {
-      // jump: feet tucked
       footA = 24;
       footB = 24;
       offA = -5;
       offB = 1;
     } else if (index === 6) {
-      // fall: feet spread
       offA = -8;
       offB = 4;
     } else if (hurt) {
@@ -356,69 +371,91 @@ function drawHero(ctx: Ctx): void {
       offB = 4;
     }
 
-    // shoes
-    ctx.fillStyle = shoe;
+    // Signal antenna
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(ox + 16, 7 + bob);
+    ctx.lineTo(ox + 16, 2 + bob);
+    ctx.stroke();
+    ctx.fillStyle = hurt ? '#fb7185' : visorGlow;
+    circle(ctx, ox + 16, 2 + bob, 2.2);
+    ctx.fill();
+
+    // Hover boots
+    ctx.fillStyle = boot;
     rounded(ctx, ox + 16 + offA, footA, 6, 4, 2);
     ctx.fill();
     rounded(ctx, ox + 16 + offB, footB, 6, 4, 2);
     ctx.fill();
+    // Tiny thruster sparks on jump
+    if (index === 5) {
+      ctx.fillStyle = visorGlow;
+      ctx.fillRect(ox + 17 + offA, footA + 4, 4, 2);
+      ctx.fillRect(ox + 17 + offB, footB + 4, 4, 2);
+    }
 
-    // body
-    ctx.fillStyle = body;
-    rounded(ctx, ox + 8, 7 + bob, 16, 20, 7);
+    // Decoder Bot chassis
+    ctx.fillStyle = chassis;
+    rounded(ctx, ox + 8, 7 + bob, 16, 20, 6);
     ctx.fill();
-    ctx.fillStyle = bodyDark;
-    rounded(ctx, ox + 8, 21 + bob, 16, 6, 5);
+    ctx.fillStyle = chassisLight;
+    rounded(ctx, ox + 9, 8 + bob, 14, 9, 5);
     ctx.fill();
 
-    // scarf
+    // Flowing neon signal scarf
     ctx.fillStyle = scarf;
-    rounded(ctx, ox + 8, 16 + bob, 16, 4, 2);
+    rounded(ctx, ox + 7, 17 + bob, 18, 4, 2);
     ctx.fill();
-    ctx.fillRect(ox + 21, 18 + bob, 5, 3);
+    const tailLen = isRun ? 6 : 4;
+    ctx.fillRect(ox + 22, 18 + bob, tailLen, 3);
 
-    // eyes
-    ctx.fillStyle = '#ffffff';
-    circle(ctx, ox + 13, 12.5 + bob, 2.9);
-    ctx.fill();
-    circle(ctx, ox + 20, 12.5 + bob, 2.9);
+    // Visor screen
+    ctx.fillStyle = visorBg;
+    rounded(ctx, ox + 10, 10 + bob, 13, 6.5, 2.5);
     ctx.fill();
 
     if (hurt) {
-      ctx.strokeStyle = ink;
-      ctx.lineWidth = 1.4;
-      [13, 20].forEach((x) => {
+      ctx.strokeStyle = '#fb7185';
+      ctx.lineWidth = 1.5;
+      [13.5, 19.5].forEach((x) => {
         ctx.beginPath();
-        ctx.moveTo(ox + x - 1.6, 11 + bob);
-        ctx.lineTo(ox + x + 1.6, 14.2 + bob);
-        ctx.moveTo(ox + x + 1.6, 11 + bob);
-        ctx.lineTo(ox + x - 1.6, 14.2 + bob);
+        ctx.moveTo(ox + x - 1.5, 11.8 + bob);
+        ctx.lineTo(ox + x + 1.5, 14.8 + bob);
+        ctx.moveTo(ox + x + 1.5, 11.8 + bob);
+        ctx.lineTo(ox + x - 1.5, 14.8 + bob);
         ctx.stroke();
       });
     } else {
-      ctx.fillStyle = ink;
-      circle(ctx, ox + 14, 13.2 + bob, 1.3);
+      // Glowing digital eyes
+      ctx.fillStyle = visorGlow;
+      rounded(ctx, ox + 12, 11.8 + bob, 3, 3, 1);
       ctx.fill();
-      circle(ctx, ox + 21, 13.2 + bob, 1.3);
+      rounded(ctx, ox + 18, 11.8 + bob, 3, 3, 1);
       ctx.fill();
     }
 
-    // arms
-    ctx.fillStyle = body;
+    // Core indicator dot on torso
+    ctx.fillStyle = '#34d399';
+    circle(ctx, ox + 16, 23 + bob, 1.8);
+    ctx.fill();
+
+    // Arms
+    ctx.fillStyle = chassisLight;
     if (index === 5) {
-      rounded(ctx, ox + 5, 10 + bob, 4, 8, 2);
+      rounded(ctx, ox + 5, 11 + bob, 4, 7, 2);
       ctx.fill();
     } else {
-      rounded(ctx, ox + 5, 15 + bob, 4, 7, 2);
+      rounded(ctx, ox + 5, 16 + bob, 4, 7, 2);
       ctx.fill();
-      rounded(ctx, ox + 23, 15 + bob, 4, 7, 2);
+      rounded(ctx, ox + 23, 16 + bob, 4, 7, 2);
       ctx.fill();
     }
 
-    // outline
-    ctx.strokeStyle = 'rgba(36, 26, 18, 0.55)';
-    ctx.lineWidth = 1;
-    rounded(ctx, ox + 8, 7 + bob, 16, 20, 7);
+    // Neon rim outline
+    ctx.strokeStyle = 'rgba(103, 232, 249, 0.72)';
+    ctx.lineWidth = 1.1;
+    rounded(ctx, ox + 8, 7 + bob, 16, 20, 6);
     ctx.stroke();
 
     ctx.restore();
@@ -427,32 +464,342 @@ function drawHero(ctx: Ctx): void {
   for (let i = 0; i < HERO_FRAME_COUNT; i++) drawFrame(i);
 }
 
+/* ------------------------------------------------------------------- cyber */
+
+function drawCyberFill(ctx: Ctx): void {
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(0, 0, 32, 32);
+
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(2, 2, 28, 28);
+
+  // Circuit trace lines
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.22)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(4, 10);
+  ctx.lineTo(14, 10);
+  ctx.lineTo(18, 16);
+  ctx.lineTo(28, 16);
+  ctx.moveTo(10, 24);
+  ctx.lineTo(22, 24);
+  ctx.stroke();
+
+  ctx.fillStyle = 'rgba(56, 189, 248, 0.35)';
+  circle(ctx, 14, 10, 1.6);
+  ctx.fill();
+  circle(ctx, 22, 24, 1.6);
+  ctx.fill();
+
+  ctx.strokeStyle = 'rgba(15, 23, 42, 0.8)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(0.5, 0.5, 31, 31);
+}
+
+function drawCyberTop(ctx: Ctx): void {
+  drawCyberFill(ctx);
+
+  // Glowing neon deck cap
+  ctx.fillStyle = '#0284c7';
+  ctx.fillRect(0, 0, 32, 6);
+  ctx.fillStyle = '#38bdf8';
+  ctx.fillRect(0, 0, 32, 3);
+  ctx.fillStyle = '#bae6fd';
+  ctx.fillRect(3, 1, 10, 1.5);
+  ctx.fillRect(19, 1, 8, 1.5);
+}
+
+function drawCyberOneway(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 32, 32);
+  ctx.fillStyle = '#1e293b';
+  rounded(ctx, 0, 5, 32, 9, 2);
+  ctx.fill();
+  ctx.fillStyle = '#34d399';
+  ctx.fillRect(1, 5, 30, 3);
+  ctx.fillStyle = 'rgba(52, 211, 153, 0.45)';
+  ctx.fillRect(5, 10, 6, 2);
+  ctx.fillRect(21, 10, 6, 2);
+}
+
+function drawScanlines(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 4, 4);
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
+  ctx.fillRect(0, 0, 4, 1);
+}
+
+function drawPhaseSolid(ctx: Ctx, primary: string, hi: string, dark: string): void {
+  ctx.clearRect(0, 0, 32, 32);
+  ctx.fillStyle = dark;
+  rounded(ctx, 1, 1, 30, 30, 5);
+  ctx.fill();
+
+  ctx.fillStyle = primary;
+  rounded(ctx, 3, 3, 26, 26, 4);
+  ctx.fill();
+
+  ctx.fillStyle = hi;
+  ctx.fillRect(5, 4, 22, 4);
+
+  // Inner circuit trace glyph
+  ctx.strokeStyle = dark;
+  ctx.lineWidth = 2;
+  ctx.strokeRect(8, 10, 16, 12);
+  ctx.fillStyle = hi;
+  circle(ctx, 16, 16, 3);
+  ctx.fill();
+
+  ctx.strokeStyle = hi;
+  ctx.lineWidth = 1.5;
+  rounded(ctx, 1.5, 1.5, 29, 29, 5);
+  ctx.stroke();
+}
+
+function drawPhaseGhost(ctx: Ctx, stroke: string): void {
+  ctx.clearRect(0, 0, 32, 32);
+  ctx.fillStyle = stroke;
+  ctx.globalAlpha = 0.12;
+  rounded(ctx, 2, 2, 28, 28, 5);
+  ctx.fill();
+
+  ctx.globalAlpha = 0.78;
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = 2;
+  ctx.setLineDash([5, 4]);
+  rounded(ctx, 2.5, 2.5, 27, 27, 5);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Center hollow dot
+  ctx.globalAlpha = 0.55;
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = 1.5;
+  circle(ctx, 16, 16, 3.5);
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+}
+
+function drawRelay(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 28, 28);
+  ctx.fillStyle = 'rgba(34, 211, 238, 0.28)';
+  circle(ctx, 14, 14, 12);
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(14, 2);
+  ctx.lineTo(25, 14);
+  ctx.lineTo(14, 26);
+  ctx.lineTo(3, 14);
+  ctx.closePath();
+  ctx.fillStyle = '#06b6d4';
+  ctx.fill();
+  ctx.strokeStyle = '#a5f3fc';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(14, 7);
+  ctx.lineTo(20, 14);
+  ctx.lineTo(14, 21);
+  ctx.lineTo(8, 14);
+  ctx.closePath();
+  ctx.fillStyle = '#ecfeff';
+  ctx.fill();
+}
+
+function drawShard(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 26, 26);
+  ctx.beginPath();
+  ctx.moveTo(13, 1);
+  ctx.lineTo(23, 10);
+  ctx.lineTo(17, 25);
+  ctx.lineTo(9, 25);
+  ctx.lineTo(3, 10);
+  ctx.closePath();
+  ctx.fillStyle = '#34d399';
+  ctx.fill();
+  ctx.strokeStyle = '#d1fae5';
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(13, 4);
+  ctx.lineTo(19, 11);
+  ctx.lineTo(13, 21);
+  ctx.lineTo(7, 11);
+  ctx.closePath();
+  ctx.fillStyle = '#a7f3d0';
+  ctx.fill();
+}
+
+function drawCheckpoint(ctx: Ctx, active: boolean): void {
+  ctx.clearRect(0, 0, 32, 48);
+  // Base pedestal
+  ctx.fillStyle = '#334155';
+  rounded(ctx, 4, 40, 24, 8, 3);
+  ctx.fill();
+  // Pillar
+  ctx.fillStyle = '#64748b';
+  ctx.fillRect(13, 14, 6, 27);
+  // Beacon housing
+  ctx.fillStyle = '#1e293b';
+  rounded(ctx, 7, 4, 18, 14, 4);
+  ctx.fill();
+  // Beacon light
+  ctx.fillStyle = active ? '#34d399' : '#94a3b8';
+  rounded(ctx, 10, 7, 12, 8, 3);
+  ctx.fill();
+  if (active) {
+    ctx.fillStyle = 'rgba(52, 211, 153, 0.35)';
+    circle(ctx, 16, 11, 10);
+    ctx.fill();
+  }
+}
+
+function drawCipherKey(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 28, 28);
+  ctx.fillStyle = 'rgba(251, 191, 36, 0.25)';
+  circle(ctx, 14, 14, 12);
+  ctx.fill();
+
+  ctx.strokeStyle = '#fbbf24';
+  ctx.lineWidth = 3;
+  circle(ctx, 10, 14, 5.5);
+  ctx.stroke();
+
+  ctx.fillStyle = '#fde68a';
+  ctx.fillRect(15, 12.5, 10, 3);
+  ctx.fillRect(20, 15, 2.5, 4);
+  ctx.fillRect(23.5, 15, 2.5, 3);
+}
+
+function drawCipherGate(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 32, 96);
+  // Top and bottom emitters
+  ctx.fillStyle = '#334155';
+  rounded(ctx, 4, 0, 24, 10, 3);
+  ctx.fill();
+  rounded(ctx, 4, 86, 24, 10, 3);
+  ctx.fill();
+
+  // Energy barrier field
+  ctx.fillStyle = 'rgba(244, 63, 94, 0.35)';
+  ctx.fillRect(9, 10, 14, 76);
+  ctx.fillStyle = '#fb7185';
+  ctx.fillRect(14, 10, 4, 76);
+
+  // Lock emblem in center
+  ctx.fillStyle = '#0f172a';
+  rounded(ctx, 8, 38, 16, 20, 4);
+  ctx.fill();
+  ctx.strokeStyle = '#fbbf24';
+  ctx.lineWidth = 2;
+  rounded(ctx, 8, 38, 16, 20, 4);
+  ctx.stroke();
+  ctx.fillStyle = '#fbbf24';
+  circle(ctx, 16, 48, 3);
+  ctx.fill();
+}
+
+function drawLaserEmitter(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 32, 32);
+  ctx.fillStyle = '#1e293b';
+  rounded(ctx, 4, 4, 24, 24, 6);
+  ctx.fill();
+  ctx.strokeStyle = '#64748b';
+  ctx.lineWidth = 2;
+  rounded(ctx, 4, 4, 24, 24, 6);
+  ctx.stroke();
+  ctx.fillStyle = '#f43f5e';
+  circle(ctx, 16, 16, 6);
+  ctx.fill();
+  ctx.fillStyle = '#fecdd3';
+  circle(ctx, 16, 16, 2.5);
+  ctx.fill();
+}
+
+function drawDrone(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 64, 32);
+  const drawFrame = (ox: number, wingLift: number) => {
+    // Thruster glow
+    ctx.fillStyle = 'rgba(244, 63, 94, 0.35)';
+    circle(ctx, ox + 16, 26, 5);
+    ctx.fill();
+
+    // Wings
+    ctx.fillStyle = '#475569';
+    rounded(ctx, ox + 2, 11 + wingLift, 8, 5, 2);
+    ctx.fill();
+    rounded(ctx, ox + 22, 11 + wingLift, 8, 5, 2);
+    ctx.fill();
+
+    // Chassis
+    ctx.fillStyle = '#1e293b';
+    rounded(ctx, ox + 6, 7, 20, 16, 7);
+    ctx.fill();
+    ctx.strokeStyle = '#fb7185';
+    ctx.lineWidth = 1.6;
+    rounded(ctx, ox + 6, 7, 20, 16, 7);
+    ctx.stroke();
+
+    // Scanning optic visor
+    ctx.fillStyle = '#f43f5e';
+    rounded(ctx, ox + 10, 12, 12, 5, 2.5);
+    ctx.fill();
+    ctx.fillStyle = '#ffe4e6';
+    circle(ctx, ox + 16 + (ox === 0 ? -2 : 2), 14.5, 1.8);
+    ctx.fill();
+  };
+  drawFrame(0, 0);
+  drawFrame(32, -2);
+}
+
 /* ------------------------------------------------------------------- entry */
 
 export function createGameTextures(scene: Phaser.Scene): void {
   makeCanvas(scene, TEX.tileDirt, 32, 32, drawDirt);
   makeCanvas(scene, TEX.tileGrass, 32, 32, drawGrassTop);
   makeCanvas(scene, TEX.tileOneway, 32, 32, drawOneway);
+  makeCanvas(scene, TEX.tileCyberFill, 32, 32, drawCyberFill);
+  makeCanvas(scene, TEX.tileCyberTop, 32, 32, drawCyberTop);
+  makeCanvas(scene, TEX.tileCyberOneway, 32, 32, drawCyberOneway);
+  makeCanvas(scene, TEX.scanlines, 4, 4, drawScanlines);
+  makeCanvas(scene, TEX.tilePhaseA, 32, 32, (ctx) =>
+    drawPhaseSolid(ctx, '#0891b2', '#67e8f9', '#083344'),
+  );
+  makeCanvas(scene, TEX.tilePhaseAGhost, 32, 32, (ctx) => drawPhaseGhost(ctx, '#22d3ee'));
+  makeCanvas(scene, TEX.tilePhaseB, 32, 32, (ctx) =>
+    drawPhaseSolid(ctx, '#d97706', '#fde68a', '#451a03'),
+  );
+  makeCanvas(scene, TEX.tilePhaseBGhost, 32, 32, (ctx) => drawPhaseGhost(ctx, '#fbbf24'));
   makeCanvas(scene, TEX.spike, 32, 32, drawSpike);
   makeCanvas(scene, TEX.spring, 32, 32, drawSpring);
   makeCanvas(scene, TEX.platform, 96, 24, drawPlatform);
   makeCanvas(scene, TEX.coin, 24, 24, drawCoin);
+  makeCanvas(scene, TEX.shard, 26, 26, drawShard);
+  makeCanvas(scene, TEX.relay, 28, 28, drawRelay);
+  makeCanvas(scene, TEX.checkpoint, 32, 48, (ctx) => drawCheckpoint(ctx, false));
+  makeCanvas(scene, TEX.checkpointActive, 32, 48, (ctx) => drawCheckpoint(ctx, true));
+  makeCanvas(scene, TEX.cipherKey, 28, 28, drawCipherKey);
+  makeCanvas(scene, TEX.cipherGate, 32, 96, drawCipherGate);
+  makeCanvas(scene, TEX.laserEmitter, 32, 32, drawLaserEmitter);
   makeCanvas(scene, TEX.goal, 32, 96, drawGoal);
   makeCanvas(scene, TEX.npc, 32, 32, drawNpc);
   makeCanvas(scene, TEX.walker, 64, 32, drawWalker);
+  makeCanvas(scene, TEX.drone, 64, 32, drawDrone);
   makeCanvas(scene, TEX.particle, 8, 8, (ctx) => {
     circle(ctx, 4, 4, 4);
     ctx.fillStyle = '#ffffff';
     ctx.fill();
   });
 
-  // Hero and walker are strips, so we slice them into frames manually.
+  // Hero, walker, and drone are strips, so we slice them into frames manually.
   makeCanvas(scene, TEX.hero, HERO_FRAME_SIZE * HERO_FRAME_COUNT, HERO_FRAME_SIZE, (ctx) => {
     drawHero(ctx);
   });
   addStripFrames(scene, TEX.hero, HERO_FRAME_COUNT, HERO_FRAME_SIZE);
 
   addStripFrames(scene, TEX.walker, 2, 32);
+  addStripFrames(scene, TEX.drone, 2, 32);
 }
 
 function addStripFrames(scene: Phaser.Scene, key: string, count: number, size: number): void {

@@ -4,16 +4,11 @@ import { loadTuningOverrides } from '@/config/physics';
 import { resolveTheme } from '@/config/theme';
 import { registerAnimations } from '@/core/animations';
 import { createBackground } from '@/core/background';
-import { createGameTextures } from '@/core/textures';
+import { TEX, createGameTextures } from '@/core/textures';
 import { PLAYER_SPEC } from '@/content/player';
+import { audio } from '@/systems/AudioManager';
 import { save } from '@/systems/SaveManager';
 
-/**
- * Boot: build the generated art and restore tuning, then move on.
- * Nothing is drawn here — this scene exists so the rest of the game can assume
- * textures already exist. Animations are registered at the end of preload, so
- * custom spritesheets have loaded by then.
- */
 export class BootScene extends Phaser.Scene {
   constructor() {
     super(SCENES.BOOT);
@@ -26,47 +21,16 @@ export class BootScene extends Phaser.Scene {
   }
 }
 
-/**
- * Preload: the place to load external files.
- *
- * The starter has none, so this scene is instant. It is still here because
- * every workshop participant eventually adds a sprite, and this is where it
- * goes. See docs/CHARACTERS.md for the full draw → export → load walkthrough.
- */
 export class PreloadScene extends Phaser.Scene {
   constructor() {
     super(SCENES.PRELOAD);
   }
 
   preload(): void {
-    // Ready-made examples live in public/assets/demo-*.png. Uncomment to try
-    // them before drawing your own (see docs/CHARACTERS.md).
-    // this.load.spritesheet('demo-hero', 'assets/demo-hero.png', {
-    //   frameWidth: 32,
-    //   frameHeight: 32,
-    // });
-    // this.load.image('demo-npc', 'assets/demo-npc.png');
-    // this.load.spritesheet('demo-enemy', 'assets/demo-enemy.png', {
-    //   frameWidth: 32,
-    //   frameHeight: 32,
-    // });
-    //
-    // Your hero: an 8-frame strip, 32×32 per frame (256×32 total).
-    // this.load.spritesheet('my-hero', 'assets/hero.png', {
-    //   frameWidth: 32,
-    //   frameHeight: 32,
-    // });
-    //
-    // NPC or single sprite: a 32×32 PNG with a transparent background.
-    // this.load.image('npc-smith', 'assets/npc-smith.png');
-    //
-    // Then point `PLAYER_SPEC.texture` (src/content/player.ts) or the level
-    // object's `"texture"` at the new key.
+    // External assets can be preloaded here; Decodify generates crisp procedural art by default.
   }
 
   create(): void {
-    // Animations are registered *after* preload, so a custom hero sheet is
-    // guaranteed to exist when the animation frames are resolved.
     registerAnimations(this, PLAYER_SPEC);
     this.scene.start(SCENES.TITLE);
   }
@@ -81,70 +45,141 @@ export class TitleScene extends Phaser.Scene {
   }
 
   create(): void {
-    const theme = resolveTheme('meadow');
+    const theme = resolveTheme('cyber');
     createBackground(this, theme, GAME.WIDTH);
 
     const centerX = GAME.WIDTH / 2;
 
-    this.add
-      .text(centerX, 150, 'DECODIFY', {
+    // Animated decorative phase blocks framing the title hero
+    const leftBlock = this.add.image(centerX - 130, 304, TEX.tilePhaseA).setScale(1.3);
+    const rightBlock = this.add.image(centerX + 130, 304, TEX.tilePhaseBGhost).setScale(1.3);
+    let showCyan = true;
+    this.time.addEvent({
+      delay: 1300,
+      loop: true,
+      callback: () => {
+        showCyan = !showCyan;
+        leftBlock.setTexture(showCyan ? TEX.tilePhaseA : TEX.tilePhaseAGhost);
+        rightBlock.setTexture(showCyan ? TEX.tilePhaseBGhost : TEX.tilePhaseB);
+      },
+    });
+
+    // RGB cyber-glitch shadow layers behind the DECODIFY title logo
+    const glitchCyan = this.add
+      .text(centerX - 3, 134, 'DECODIFY', {
         fontFamily: GAME.FONT,
-        fontSize: '72px',
+        fontSize: '76px',
         fontStyle: 'bold',
-        color: '#ffffff',
-        stroke: '#1b2430',
-        strokeThickness: 10,
+        color: '#22d3ee',
       })
       .setOrigin(0.5)
-      .setShadow(0, 6, '#00000055', 12);
+      .setAlpha(0);
+
+    const glitchMagenta = this.add
+      .text(centerX + 3, 134, 'DECODIFY', {
+        fontFamily: GAME.FONT,
+        fontSize: '76px',
+        fontStyle: 'bold',
+        color: '#f43f5e',
+      })
+      .setOrigin(0.5)
+      .setAlpha(0);
+
+    const mainTitle = this.add
+      .text(centerX, 134, 'DECODIFY', {
+        fontFamily: GAME.FONT,
+        fontSize: '76px',
+        fontStyle: 'bold',
+        color: '#ffffff',
+        stroke: '#083344',
+        strokeThickness: 12,
+      })
+      .setOrigin(0.5)
+      .setShadow(0, 6, '#22d3ee88', 18);
+
+    this.time.addEvent({
+      delay: 2400,
+      loop: true,
+      callback: () => {
+        glitchCyan.setPosition(centerX - 5, 132).setAlpha(0.75);
+        glitchMagenta.setPosition(centerX + 5, 136).setAlpha(0.75);
+        mainTitle.setX(centerX + 2);
+        this.time.delayedCall(90, () => {
+          glitchCyan.setPosition(centerX + 4, 135).setAlpha(0.55);
+          glitchMagenta.setPosition(centerX - 4, 133).setAlpha(0.55);
+          mainTitle.setX(centerX - 1);
+        });
+        this.time.delayedCall(170, () => {
+          glitchCyan.setAlpha(0);
+          glitchMagenta.setAlpha(0);
+          mainTitle.setX(centerX);
+        });
+      },
+    });
 
     this.add
-      .text(centerX, 214, 'a platformer starter kit', {
-        fontFamily: GAME.FONT,
-        fontSize: '20px',
-        color: '#eaf3ff',
+      .text(centerX, 202, 'SIGNAL-SHIFT PLATFORMER  ·  AI ORACLE + CIPHER FORGE', {
+        fontFamily: GAME.MONO,
+        fontSize: '14px',
+        fontStyle: 'bold',
+        color: '#67e8f9',
       })
       .setOrigin(0.5);
 
-    const hero = this.add.sprite(centerX, 300, PLAYER_SPEC.texture, 0).setScale(3);
+    const hero = this.add.sprite(centerX, 292, PLAYER_SPEC.texture, 0).setScale(3);
     hero.play('player-run');
     this.tweens.add({
       targets: hero,
-      y: 284,
+      y: 276,
       duration: 420,
       yoyo: true,
       repeat: -1,
       ease: 'Sine.easeInOut',
     });
 
-    this.add
-      .text(centerX, 392, 'Press ENTER or tap to play', {
+    const playPrompt = this.add
+      .text(centerX, 386, 'Press ENTER or click to play', {
         fontFamily: GAME.FONT,
         fontSize: '24px',
-        color: '#ffd166',
+        fontStyle: 'bold',
+        color: '#fde047',
       })
       .setOrigin(0.5)
-      .setShadow(0, 3, '#00000066', 6);
+      .setShadow(0, 3, '#00000088', 6);
+
+    this.tweens.add({
+      targets: playPrompt,
+      alpha: 0.55,
+      duration: 680,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut',
+    });
 
     this.add
       .text(
         centerX,
-        444,
-        'A / D or ← →   move        SPACE   jump        ESC   pause        ~   tuning',
+        438,
+        'A/D move  ·  SPACE jump  ·  SHIFT/E phase shift  ·  X signal dash  ·  H ai hint  ·  M mute',
         {
           fontFamily: GAME.MONO,
-          fontSize: '13px',
-          color: '#dbe7ff',
+          fontSize: '12px',
+          color: '#cbd5e1',
         },
       )
       .setOrigin(0.5);
 
     this.footer = this.add
-      .text(centerX, GAME.HEIGHT - 28, 'Workshop build 0.1   ·   R resets saved progress', {
-        fontFamily: GAME.MONO,
-        fontSize: '12px',
-        color: '#c9d6e8',
-      })
+      .text(
+        centerX,
+        GAME.HEIGHT - 26,
+        'Decodify 2.0  ·  6 Handcrafted Stages + AI Cipher Forge  ·  R twice resets save',
+        {
+          fontFamily: GAME.MONO,
+          fontSize: '12px',
+          color: '#94a3b8',
+        },
+      )
       .setOrigin(0.5);
 
     this.input.keyboard?.on('keydown-ENTER', () => this.play());
@@ -154,22 +189,25 @@ export class TitleScene extends Phaser.Scene {
   }
 
   private play(): void {
+    audio.playUiClick();
     this.scene.start(SCENES.LEVEL_SELECT);
   }
 
   private resetProgress(): void {
     if (!this.resetArmed) {
       this.resetArmed = true;
-      this.footer.setText('Press R again to erase saved progress').setColor('#ffb4b4');
+      this.footer.setText('Press R again to erase saved progress').setColor('#fda4af');
       this.time.delayedCall(2500, () => {
         this.resetArmed = false;
-        this.footer.setText('Workshop build 0.1   ·   R resets saved progress').setColor('#c9d6e8');
+        this.footer
+          .setText('Decodify 2.0  ·  6 Handcrafted Stages + AI Cipher Forge  ·  R twice resets save')
+          .setColor('#94a3b8');
       });
       return;
     }
 
     save.reset();
     this.resetArmed = false;
-    this.footer.setText('Progress erased.').setColor('#b7f0c8');
+    this.footer.setText('Saved progress erased.').setColor('#6ee7b7');
   }
 }
